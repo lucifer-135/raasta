@@ -1,0 +1,336 @@
+"""Writes the files the browser shows. Every figure is calculated here, ahead of time.
+
+The map shows the average of the four traffic settings. Words such as "agreed" need all four.
+"""
+
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from numpy.typing import NDArray
+
+from raasta.checks import SEED, City, carriageway_share
+from raasta.network import ROAD_CLASSES, Network, to_xy
+from raasta.scenarios import JUHI_ONLY, NORMAL, Job, run_many, storm_state
+from raasta.trips import SETTINGS, RoadState, RunResult, shortest_paths
+
+SAMPLES = 60
+TRIP_COUNT = 120
+TRIP_POINTS = 32
+TRIPS_PER_DESTINATION = 3
+DESTINATION_ATTEMPTS = 400
+CELL_M = 250
+SOUTH_WEST, NORTH_EAST = (26.38, 80.22), (26.54, 80.42)
+MAIN_ROADS = ROAD_CLASSES.index("tertiary")
+ROUTE_SETTING = SETTINGS[0]  # best_fit draws the sample trips
+
+AFTER_RESULT = {
+    "bridges": "The pre-set target failed. On 21 December 2026 the project kept the map and states only the claims that passed.",
+}
+
+
+@dataclass(frozen=True)
+class Layout:
+    """How results on the network become the roads and grid cells the browser draws."""
+
+    road_edges: list[NDArray[np.int64]]
+    road_paths: list[NDArray[np.int64]]  # node numbers along each road
+    street_paths: list[NDArray[np.int64]]
+    cell_of_node: NDArray[np.int64]  # -1 outside the grid
+    west: int
+    south: int
+    cols: int
+    rows: int
+
+
+def make_layout(net: Network, flooded_edges: NDArray | None = None) -> Layout:
+    """Roads are main roads and every road that floods. All other roads are background streets."""
+    is_road = net.road_class <= MAIN_ROADS
+    if flooded_edges is not None:
+        is_road[flooded_edges] = True
+    road_chains = _chains(net, np.flatnonzero(is_road), split_on_change=True)
+    street_chains = _chains(net, np.flatnonzero(~is_road), split_on_change=False)
+
+    west, south = np.floor(to_xy(*SOUTH_WEST)).astype(int)
+    east, north = np.ceil(to_xy(*NORTH_EAST)).astype(int)
+    cols, rows = math.ceil((east - west) / CELL_M), math.ceil((north - south) / CELL_M)
+    col = np.floor((net.node_xy[:, 0] - west) / CELL_M).astype(int)
+    row = np.floor((net.node_xy[:, 1] - south) / CELL_M).astype(int)
+    inside = (col >= 0) & (col < cols) & (row >= 0) & (row < rows)
+    return Layout(
+        road_edges=[edges for edges, _ in road_chains],
+        road_paths=[nodes for _, nodes in road_chains],
+        street_paths=[nodes for _, nodes in street_chains],
+        cell_of_node=np.where(inside, row * cols + col, -1),
+        west=int(west),
+        south=int(south),
+        cols=cols,
+        rows=rows,
+    )
+
+
+def run_data(layout: Layout, results: list[RunResult], normal: list[RunResult], trips: list[NDArray]) -> dict:
+    """One run, averaged over the settings. `results` and `normal` hold one result per setting."""
+    share = np.mean([r.edge_share for r in results], axis=0)
+    delay = np.mean([_delay_by_cell(layout, r, n) for r, n in zip(results, normal)], axis=0)
+    return {
+        "flow": [int(round(float(share[edges].mean()) * 100)) for edges in layout.road_edges],
+        "delay": np.round(np.clip(delay, 0, None) * 10).astype(int).tolist(),
+        "meanMinutes": round(float(np.mean([r.mean_minutes for r in results])), 2),
+        "trips": [_flat(points) for points in trips],
+    }
+
+
+def bridge_agreed(gains: list[float], ranks: list[int]) -> bool:
+    """A bridge is a finding only if it gains traffic and ranks in the top three in every setting."""
+    return all(g > 0 for g in gains) and all(r <= 3 for r in ranks)
+
+
+def export_all(
+    city: City,
+    homes: NDArray,
+    destinations: NDArray,
+    out_dir: Path,
+    samples: int = SAMPLES,
+    workers: int = 6,
+    trip_count: int = TRIP_COUNT,
+) -> None:
+    net, places = city.net, city.places
+    flooded = np.unique(np.concatenate([spot.edges for spot in places.spots.values()]))
+    layout = make_layout(net, flooded)
+    _write(out_dir / "city.json", _city_json(city, layout))
+
+    cases = [(NORMAL, None), (JUHI_ONLY, None)]
+    for storm in places.storms.values():
+        cases += [(storm.id, None), *((storm.id, report.spot_id) for report in storm.reports)]
+    jobs = [Job(scenario, fixed, setting, SEED, samples) for scenario, fixed in cases for setting in SETTINGS]
+    results = run_many(jobs, homes, destinations, city.data_dir, workers)
+    by_case = {case: [results[Job(*case, s, SEED, samples)] for s in SETTINGS] for case in cases}
+
+    normal_state = storm_state(net, places, NORMAL)
+    for scenario in [JUHI_ONLY, *places.storms]:
+        fixes = [r.spot_id for r in places.storms[scenario].reports] if scenario in places.storms else []
+        states = {None: storm_state(net, places, scenario), **{f: storm_state(net, places, scenario, f) for f in fixes}}
+        pairs = pick_trips(net, homes, destinations, normal_state, states[None], trip_count)
+
+        def run(case: tuple[str, str | None], state: RoadState) -> dict:
+            return run_data(layout, by_case[case], by_case[NORMAL, None], trip_points(net, state, pairs))
+
+        stormy, normal = by_case[scenario, None], by_case[NORMAL, None]
+        storm_runs = {
+            "stormId": scenario,
+            "normal": run((NORMAL, None), normal_state),
+            "storm": run((scenario, None), states[None]),
+            "fixes": {f: run((scenario, f), states[f]) for f in fixes},
+            "bridges": _bridge_results(city, stormy, normal),
+            "repairs": _repair_results(stormy, {f: by_case[scenario, f] for f in fixes}),
+        }
+        _write(out_dir / "runs" / f"{scenario}.json", storm_runs)
+
+    checks = json.loads((city.data_dir / "checks.json").read_text(encoding="utf-8"))
+    _write(out_dir / "checks.json", [c | ({"afterResult": AFTER_RESULT[c["id"]]} if c["id"] in AFTER_RESULT else {}) for c in checks])
+
+
+def pick_trips(
+    net: Network, homes: NDArray, destinations: NDArray, normal: RoadState, flooded: RoadState, count: int
+) -> list[tuple[int, int]]:
+    """Sample trips whose route changes in the flood. If too few change, the list repeats them."""
+    rng = np.random.default_rng(SEED)
+    homes = np.where(net.in_main_part, homes, 0)
+    attraction = np.where(net.in_main_part, destinations, 0)
+    attraction = attraction / attraction.sum()
+    changed: list[tuple[int, int]] = []
+    unchanged: list[tuple[int, int]] = []
+    for _ in range(DESTINATION_ATTEMPTS):
+        if len(changed) >= count:
+            break
+        destination = int(rng.choice(len(attraction), p=attraction))
+        weight = homes * np.exp(-np.hypot(*(net.node_xy - net.node_xy[destination]).T) / ROUTE_SETTING.decay_m)
+        before = shortest_paths(net, normal, normal.minutes, destination)[1]
+        after = shortest_paths(net, flooded, flooded.minutes, destination)[1]
+        for home in rng.choice(len(weight), TRIPS_PER_DESTINATION, p=weight / weight.sum()):
+            pair = (int(home), destination)
+            same = np.array_equal(_route(before, *pair), _route(after, *pair))
+            (unchanged if same else changed).append(pair)
+    chosen = changed or unchanged
+    return [chosen[i % len(chosen)] for i in range(count)]
+
+
+def trip_points(net: Network, state: RoadState, pairs: list[tuple[int, int]]) -> list[NDArray]:
+    """Each trip's route in this state, as 32 points evenly spaced along it."""
+    trees = {d: shortest_paths(net, state, state.minutes, d)[1] for d in {d for _, d in pairs}}
+    return [_even_points(net.node_xy[_route(trees[destination], home, destination)]) for home, destination in pairs]
+
+
+def _route(towards: NDArray, home: int, destination: int) -> NDArray[np.int64]:
+    """Nodes from home to destination. A home that is cut off stays where it is."""
+    nodes = [home]
+    while nodes[-1] != destination:
+        following = int(towards[nodes[-1]])
+        if following < 0:
+            return np.array([home])
+        nodes.append(following)
+    return np.array(nodes)
+
+
+def _even_points(line: NDArray) -> NDArray:
+    if len(line) == 1:
+        return np.repeat(line, TRIP_POINTS, axis=0)
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+    wanted = np.linspace(0, along[-1], TRIP_POINTS)
+    return np.stack([np.interp(wanted, along, line[:, 0]), np.interp(wanted, along, line[:, 1])], axis=1)
+
+
+def _bridge_results(city: City, stormy: list[RunResult], normal: list[RunResult]) -> list[dict]:
+    bridges = [c for c in city.crossings if c.kind == "bridge"]
+    gains = np.array(
+        [[carriageway_share(city.net, s.edge_share - n.edge_share, c) for c in bridges] for s, n in zip(stormy, normal)]
+    )
+    ranks = (-gains).argsort(axis=1).argsort(axis=1) + 1
+    order = np.argsort(-gains.mean(axis=0), kind="stable")
+    return [
+        {
+            "id": bridges[i].id,
+            "gain": [round(float(g), 2) for g in gains[:, i]],
+            "rank": ranks[:, i].tolist(),
+            "agreed": bridge_agreed(gains[:, i].tolist(), ranks[:, i].tolist()),
+        }
+        for i in order
+    ]
+
+
+def _repair_results(stormy: list[RunResult], fixed: dict[str, list[RunResult]]) -> list[dict]:
+    saved = {spot: [s.mean_minutes - f.mean_minutes for s, f in zip(stormy, runs)] for spot, runs in fixed.items()}
+    first = [max(saved, key=lambda spot: saved[spot][i]) for i in range(len(stormy))] if saved else []
+    return [
+        {"spotId": spot, "saved": [round(v, 3) for v in saved[spot]], "agreedFirst": all(f == spot for f in first)}
+        for spot in sorted(saved, key=lambda spot: -float(np.mean(saved[spot])))
+    ]
+
+
+def _delay_by_cell(layout: Layout, result: RunResult, normal: RunResult) -> NDArray[np.float64]:
+    """Average added minutes for the homes in each cell."""
+    has_homes = (result.home_weight > 0) & (layout.cell_of_node >= 0)
+    cells = layout.cell_of_node[has_homes]
+    weight = result.home_weight[has_homes]
+    added = (result.home_minutes - normal.home_minutes)[has_homes]
+    size = layout.cols * layout.rows
+    total = np.bincount(cells, weight * added, size)
+    weights = np.bincount(cells, weight, size)
+    return np.divide(total, weights, out=np.zeros(size), where=weights > 0)
+
+
+def _city_json(city: City, layout: Layout) -> dict:
+    net, places, raw = city.net, city.places, city.data_dir / "raw"
+    roads_file = json.loads((raw / "roads.json").read_text(encoding="utf-8"))
+    xy = net.node_xy
+    return {
+        "osmTime": roads_file.get("osm3s", {}).get("timestamp_osm_base", ""),
+        "roads": [
+            {
+                "id": i,
+                "cls": ROAD_CLASSES[int(net.road_class[edges].min())],
+                "name": next((net.road_name[e] for e in edges if net.road_name[e]), ""),
+                "path": _flat(xy[nodes]),
+            }
+            for i, (edges, nodes) in enumerate(zip(layout.road_edges, layout.road_paths))
+        ],
+        "streets": [_flat(xy[nodes]) for nodes in layout.street_paths],
+        "rail": _lines(raw / "rail.json", "railway"),
+        "river": _lines(raw / "river.json", "waterway"),
+        "grid": {"west": layout.west, "south": layout.south, "cellM": CELL_M, "cols": layout.cols, "rows": layout.rows},
+        "bridges": [
+            {
+                "id": c.id,
+                "name": places.bridges[c.id].name if c.id in places.bridges else c.name,
+                "at": _flat(to_xy(c.lat, c.lon)[None]),
+                "reported": c.id in places.bridges,
+            }
+            for c in city.crossings
+            if c.kind == "bridge"
+        ],
+        "spots": [
+            {
+                "id": s.id,
+                "nameEn": s.name_en,
+                "nameHi": s.name_hi,
+                "aliases": list(s.aliases),
+                "confidence": s.confidence,
+                "outline": _flat(s.outline),
+                "stormCount": sum(any(r.spot_id == s.id for r in storm.reports) for storm in places.storms.values()),
+            }
+            for s in places.spots.values()
+        ],
+        "storms": [
+            {
+                "id": storm.id,
+                "title": storm.title,
+                "reports": [
+                    {"spotId": r.spot_id, "closed": r.closed, "evidence": r.evidence, "sourceUrl": r.source_url}
+                    for r in storm.reports
+                ],
+            }
+            for storm in places.storms.values()
+        ],
+    }
+
+
+def _chains(net: Network, edges: NDArray, split_on_change: bool) -> list[tuple[NDArray, NDArray]]:
+    """Joins edges into longer lines that end at junctions, dead ends, or a change of road."""
+    touching: dict[int, list[int]] = {}
+    for e in edges.tolist():
+        for end in net.edges[e].tolist():
+            touching.setdefault(end, []).append(e)
+
+    def kind(e: int) -> tuple:
+        return (int(net.road_class[e]), net.road_name[e]) if split_on_change else ()
+
+    def passes_through(node: int) -> bool:
+        joined = touching[node]
+        return len(joined) == 2 and kind(joined[0]) == kind(joined[1])
+
+    used: set[int] = set()
+    chains = []
+
+    def follow(start: int, first_edge: int) -> None:
+        nodes, chain, node, e = [start], [], start, first_edge
+        while e not in used:
+            used.add(e)
+            chain.append(e)
+            a, b = net.edges[e].tolist()
+            node = b if node == a else a
+            nodes.append(node)
+            if not passes_through(node):
+                break
+            e = next(x for x in touching[node] if x != e)
+        chains.append((np.array(chain), np.array(nodes)))
+
+    starts = [n for n in touching if not passes_through(n)]
+    for start in starts:
+        for e in touching[start]:
+            if e not in used:
+                follow(start, e)
+    for e in edges.tolist():  # closed loops have no start
+        if e not in used:
+            follow(int(net.edges[e, 0]), e)
+    return chains
+
+
+def _lines(path: Path, tag: str) -> list[list[int]]:
+    elements = json.loads(path.read_text(encoding="utf-8"))["elements"]
+    return [
+        _flat(to_xy([p["lat"] for p in way["geometry"]], [p["lon"] for p in way["geometry"]]))
+        for way in elements
+        if tag in way.get("tags", {}) and "geometry" in way
+    ]
+
+
+def _flat(points: NDArray) -> list[int]:
+    return np.round(np.asarray(points)).astype(int).ravel().tolist()
+
+
+def _write(path: Path, content: dict | list) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf-8")

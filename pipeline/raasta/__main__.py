@@ -1,13 +1,15 @@
-"""Commands: python -m raasta fetch, and python -m raasta check"""
+"""Commands: python -m raasta fetch, check and export"""
 
 import argparse
 import sys
 from pathlib import Path
 
-from raasta.checks import run_checks
+from raasta.checks import HOMES, homes_from, load_city, run_checks
+from raasta.export import export_all
 from raasta.fetch import fetch_all
 
 DATA_DIR = Path(__file__).parents[2] / "data"
+WEB_DATA_DIR = Path(__file__).parents[2] / "web" / "public" / "data"
 
 
 def main() -> None:
@@ -16,6 +18,7 @@ def main() -> None:
     commands.add_parser("fetch", help="download roads, railways and rivers from OpenStreetMap")
     check = commands.add_parser("check", help="test the model, and fail if the stop rule fails")
     check.add_argument("--only", choices=("junctions", "bridges", "first_repair", "jams"))
+    commands.add_parser("export", help="write the files the browser shows")
     options = parser.parse_args()
     if options.command == "fetch":
         fetch_all(DATA_DIR / "raw")
@@ -25,6 +28,9 @@ def main() -> None:
             print(f"{'PASS' if result.passed else 'FAIL'}  {result.id}{' (stop rule)' if result.gate else ''}: {result.result}")
         if any(result.gate and not result.passed for result in checks):
             sys.exit(1)
+    elif options.command == "export":
+        city = load_city(DATA_DIR)
+        export_all(city, homes_from(city, HOMES), city.net.residential_m, WEB_DATA_DIR)
 
 
 if __name__ == "__main__":
