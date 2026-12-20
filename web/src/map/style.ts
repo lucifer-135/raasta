@@ -21,6 +21,8 @@ export const PALETTE = {
   closed: "#c8202f",
   slowed: "#e07a10",
   slowedText: "#934600", // orange dark enough to read as text on paper
+  traffic: "#1f4fbf", // the blue of Indian city direction signs
+  hill: "#4b4f86",
   focus: "#f2b705",
 } as const
 

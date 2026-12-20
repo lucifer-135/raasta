@@ -247,3 +247,67 @@ button {
     margin-left: 0;
   }
 }
+
+.fix {
+  display: block;
+  min-height: 2rem;
+  margin-top: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border: 1.5px solid var(--ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+[data-state="fixed"] .state {
+  color: var(--ink);
+}
+
+.legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: 17rem;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--casing);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  list-style: none;
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.legend li + li {
+  margin-top: 0.3rem;
+}
+
+.swatch {
+  display: block;
+  height: 4px;
+}
+
+.swatch.closed {
+  height: 6px;
+  background: var(--closed);
+}
+
+.swatch.slowed {
+  background: var(--slowed);
+}
+
+.swatch.traffic {
+  background: repeating-linear-gradient(90deg, var(--traffic) 0 7px, transparent 7px 11px);
+}
+
+.swatch.hill {
+  height: 12px;
+  background: color-mix(in srgb, var(--hill) 60%, transparent);
+  clip-path: polygon(0 100%, 45% 0, 100% 100%);
+}

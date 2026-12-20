@@ -18,6 +18,9 @@ const mercatorX = (lng: number) => (180 + lng) / 360
 const mercatorY = (lat: number) =>
   (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360
 
+/** The origin in MapLibre's Mercator units, where the 3D scene is anchored. */
+export const ORIGIN_MERCATOR = { x: mercatorX(ORIGIN.lng), y: mercatorY(ORIGIN.lat) } as const
+
 /** Mercator units per metre at the origin, the scale of the 3D scene. */
 export const MERCATOR_PER_METRE = 1 / (EARTH_CIRCUMFERENCE_M * Math.cos((ORIGIN.lat * Math.PI) / 180))
 
@@ -29,7 +32,7 @@ export const MERCATOR_PER_METRE = 1 / (EARTH_CIRCUMFERENCE_M * Math.cos((ORIGIN.
 export function toScene(east: number, north: number): [number, number] {
   const [lng, lat] = toLngLat(east, north)
   return [
-    (mercatorX(lng) - mercatorX(ORIGIN.lng)) / MERCATOR_PER_METRE,
-    -(mercatorY(lat) - mercatorY(ORIGIN.lat)) / MERCATOR_PER_METRE,
+    (mercatorX(lng) - ORIGIN_MERCATOR.x) / MERCATOR_PER_METRE,
+    -(mercatorY(lat) - ORIGIN_MERCATOR.y) / MERCATOR_PER_METRE,
   ]
 }
