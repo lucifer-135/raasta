@@ -1,0 +1,206 @@
+{
+  "sourceUrl": "https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-disaster-rained-city-jammed-waterlogging-in-localities-vehicles-overturned-in-pits-2025-09-09",
+  "places": [
+    {
+      "id": "hallet-gol",
+      "name": "Hallet metro station to Gol Chauraha",
+      "line": [
+        [
+          26.4792,
+          80.3129
+        ],
+        [
+          26.4792,
+          80.3121
+        ],
+        [
+          26.4794,
+          80.3094
+        ],
+        [
+          26.4797,
+          80.3071
+        ],
+        [
+          26.4797,
+          80.306
+        ]
+      ],
+      "evidence": "Both sides were jammed, and 11 or more ambulances were stuck for about two hours."
+    },
+    {
+      "id": "rawatpur-crossing",
+      "name": "Rawatpur crossing",
+      "line": [
+        [
+          26.482,
+          80.3013
+        ]
+      ],
+      "evidence": "Vehicles and ambulances moved slowly through the water."
+    },
+    {
+      "id": "kabadi-market",
+      "name": "Kabadi Market",
+      "line": [
+        [
+          26.4623,
+          80.3091
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "chain-factory",
+      "name": "Chain Factory Chauraha",
+      "line": [
+        [
+          26.4668,
+          80.3024
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "fazalganj",
+      "name": "Fazalganj Chauraha",
+      "line": [
+        [
+          26.4583,
+          80.3092
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "shastri-nagar",
+      "name": "Shastri Nagar",
+      "line": [
+        [
+          26.4639,
+          80.3006
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "neerksheer",
+      "name": "Neerksheer Chauraha, Kakadeo",
+      "line": [
+        [
+          26.478,
+          80.2922
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "double-pulia",
+      "name": "Double Pulia",
+      "line": [
+        [
+          26.4716,
+          80.2882
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "vijay-nagar",
+      "name": "Vijay Nagar",
+      "line": [
+        [
+          26.4616,
+          80.2942
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "nazirabad",
+      "name": "Nazirabad",
+      "line": [
+        [
+          26.4709,
+          80.313
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "p-road",
+      "name": "P Road, Sisamau",
+      "line": [
+        [
+          26.4678,
+          80.3265
+        ]
+      ],
+      "evidence": "Named as badly jammed."
+    },
+    {
+      "id": "lajpat-mariampur",
+      "name": "Lajpat Nagar to Mariampur",
+      "line": [
+        [
+          26.4688,
+          80.3067
+        ],
+        [
+          26.4654,
+          80.3066
+        ]
+      ],
+      "evidence": "A senior traffic officer was caught in the jam and cleared the way for an ambulance."
+    },
+    {
+      "id": "chawla-nirala",
+      "name": "Chawla Market Chauraha to Nirala Nagar",
+      "line": [
+        [
+          26.4493,
+          80.3095
+        ],
+        [
+          26.4474,
+          80.3093
+        ],
+        [
+          26.4416,
+          80.309
+        ]
+      ],
+      "evidence": "A news photo shows a long jam."
+    },
+    {
+      "id": "jk-medical",
+      "name": "JK Temple to Medical College bridge",
+      "line": [
+        [
+          26.4735,
+          80.3061
+        ],
+        [
+          26.4758,
+          80.3041
+        ],
+        [
+          26.4781,
+          80.3046
+        ]
+      ],
+      "evidence": "Vehicles were stuck for hours."
+    },
+    {
+      "id": "govind-old-bridge",
+      "name": "Govind Nagar old bridge",
+      "line": [
+        [
+          26.4523,
+          80.302
+        ]
+      ],
+      "evidence": "A news photo shows a jam."
+    }
+  ]
+}

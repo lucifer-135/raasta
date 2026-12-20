@@ -1,0 +1,96 @@
+{
+  "source": "Kanpur Comprehensive Mobility Plan, draft, Urban Mass Transit Company Limited",
+  "note": "Read from a chart. The draft has no date and its surveys are probably from about 2010. Values are thousands of passenger car units.",
+  "junctions": [
+    {
+      "name": "Green Park",
+      "lat": 26.482,
+      "lon": 80.3478,
+      "thousandPcu": 13
+    },
+    {
+      "name": "Kalyanpur",
+      "lat": 26.5037,
+      "lon": 80.2526,
+      "thousandPcu": 32
+    },
+    {
+      "name": "Rawatpur",
+      "lat": 26.4829,
+      "lon": 80.2998,
+      "thousandPcu": 32
+    },
+    {
+      "name": "Chunniganj",
+      "lat": 26.477,
+      "lon": 80.3371,
+      "thousandPcu": 40
+    },
+    {
+      "name": "Company Bagh",
+      "lat": 26.491,
+      "lon": 80.3161,
+      "thousandPcu": 40
+    },
+    {
+      "name": "Gumti No 5",
+      "lat": 26.4692,
+      "lon": 80.317,
+      "thousandPcu": 42
+    },
+    {
+      "name": "Kidwai Nagar",
+      "lat": 26.4412,
+      "lon": 80.3384,
+      "thousandPcu": 48
+    },
+    {
+      "name": "Phoolbagh",
+      "lat": 26.4664,
+      "lon": 80.3595,
+      "thousandPcu": 55
+    },
+    {
+      "name": "Parade",
+      "lat": 26.4741,
+      "lon": 80.3454,
+      "thousandPcu": 55
+    },
+    {
+      "name": "Afim Kothi",
+      "lat": 26.4557,
+      "lon": 80.3339,
+      "thousandPcu": 60
+    },
+    {
+      "name": "Tatmil",
+      "lat": 26.4486,
+      "lon": 80.3438,
+      "thousandPcu": 63
+    },
+    {
+      "name": "Vijay Nagar",
+      "lat": 26.4616,
+      "lon": 80.2943,
+      "thousandPcu": 65
+    },
+    {
+      "name": "Bada Chauraha",
+      "lat": 26.4727,
+      "lon": 80.3524,
+      "thousandPcu": 74
+    },
+    {
+      "name": "Ramadevi",
+      "lat": 26.4115,
+      "lon": 80.3867,
+      "thousandPcu": 76
+    },
+    {
+      "name": "Jarib Chowki",
+      "lat": 26.463,
+      "lon": 80.3228,
+      "thousandPcu": 93
+    }
+  ]
+}

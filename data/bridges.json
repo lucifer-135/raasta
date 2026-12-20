@@ -1,0 +1,26 @@
+{
+  "note": "The news of 9 September 2025 named these three bridges as jammed after the Juhi Khalwa underpass closed.",
+  "bridges": [
+    {
+      "id": "naya",
+      "name": "Naya Flyover",
+      "reportedAs": "Naya Pul",
+      "lat": 26.4456,
+      "lon": 80.3424
+    },
+    {
+      "id": "govindnagar",
+      "name": "Govindnagar Flyover",
+      "reportedAs": "Govindpuri bridge",
+      "lat": 26.4543,
+      "lon": 80.3094
+    },
+    {
+      "id": "jhakarkati",
+      "name": "Jhakarkati Flyover",
+      "reportedAs": "Jhakarkati bridge",
+      "lat": 26.452,
+      "lon": 80.3393
+    }
+  ]
+}

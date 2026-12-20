@@ -1,0 +1,477 @@
+{
+  "storms": [
+    {
+      "id": "2025-06-19",
+      "title": "19 June 2025",
+      "sourceUrl": "https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-seven-crore-cleaned-drains-are-dirty-waterlogging-in-many-localities-in-the-first-rain-itself-2025-06-20",
+      "reports": [
+        {
+          "spotId": "juhi-khalwa",
+          "barricaded": true,
+          "depthCm": null,
+          "evidence": "Barriers were put up on both sides and traffic was stopped."
+        },
+        {
+          "spotId": "jarib-acharya",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water collected in several places on GT Road from Jarib Chowki to Rawatpur, and in Acharya Nagar."
+        },
+        {
+          "spotId": "shastri-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "pandu-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "fazalganj",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "The Fazalganj industrial area was flooded."
+        },
+        {
+          "spotId": "govind-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "A news photo shows water at Nandlal Chauraha."
+        },
+        {
+          "spotId": "jajmau",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "The new road from VIP Road to Chungi in Jajmau was flooded."
+        }
+      ]
+    },
+    {
+      "id": "2025-06-29",
+      "title": "29 June 2025",
+      "sourceUrl": "https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-municipal-corporation-s-cleaning-flowed-on-road-sisamau-drain-overflowed-vip-road-submerged-2025-06-29",
+      "reports": [
+        {
+          "spotId": "juhi-khalwa",
+          "barricaded": true,
+          "depthCm": null,
+          "evidence": "The city's chief engineer said it was barricaded for about an hour."
+        },
+        {
+          "spotId": "vip-road",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "The road went under water when the Sisamau drain overflowed. No depth was given."
+        },
+        {
+          "spotId": "jarib-acharya",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water stood at the Acharya Nagar turn on GT Road."
+        },
+        {
+          "spotId": "afim-kothi",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water covered GT Road up to the post office near Afim Kothi Chauraha."
+        },
+        {
+          "spotId": "coca-cola",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water stood near Coca-Cola Chauraha."
+        },
+        {
+          "spotId": "sarvodaya-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "shastri-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "fazalganj",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Fazalganj and Kabadi Market were both named."
+        },
+        {
+          "spotId": "gwaltoli",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water entered houses."
+        },
+        {
+          "spotId": "kaushalpuri",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "ashok-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "pandu-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "kakadeo",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        }
+      ]
+    },
+    {
+      "id": "2025-07-05",
+      "title": "5 July 2025",
+      "sourceUrl": "https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-more-than-50-localities-submerged-sewer-water-filled-in-houses-vehicles-crawled-for-hours-2025-07-06",
+      "reports": [
+        {
+          "spotId": "juhi-khalwa",
+          "barricaded": true,
+          "depthCm": null,
+          "evidence": "The city closed the gates on both sides, and traffic was stopped for hours."
+        },
+        {
+          "spotId": "vip-road",
+          "barricaded": false,
+          "depthCm": 120,
+          "evidence": "Water was four to five feet deep. Two cars and more than 15 two-wheelers stalled."
+        },
+        {
+          "spotId": "jarib-acharya",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Jarib Chowki was named among the flooded places."
+        },
+        {
+          "spotId": "sarvodaya-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Model Road in Sarvodaya Nagar was flooded."
+        },
+        {
+          "spotId": "shastri-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Flooded, with a traffic jam once the rain stopped."
+        },
+        {
+          "spotId": "vijay-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "fazalganj",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Kabadi Market was flooded, and Fazalganj jammed once the rain stopped."
+        },
+        {
+          "spotId": "govind-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "kidwai-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "gwaltoli",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Sewer water entered houses when the Sisamau drain flowed back."
+        },
+        {
+          "spotId": "kaushalpuri",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "ashok-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "pandu-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "saket-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "nirala-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        }
+      ]
+    },
+    {
+      "id": "2025-08-04",
+      "title": "4 August 2025",
+      "sourceUrl": "https://www.thedailyjagran.com/uttar-pradesh/kanpur-weather-today-rain-triggers-widespread-waterlogging-school-closures-and-factory-disruptions-check-affected-areas-10257658",
+      "reports": [
+        {
+          "spotId": "jarib-acharya",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Jarib Chowki was named among the flooded places."
+        },
+        {
+          "spotId": "gt-road-1",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Rawatpur was named among the flooded places."
+        },
+        {
+          "spotId": "gt-road-4",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Kalyanpur was named among the flooded places."
+        },
+        {
+          "spotId": "moti-jheel",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named as severely affected."
+        },
+        {
+          "spotId": "fazalganj",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "The Fazalganj industrial area was flooded."
+        },
+        {
+          "spotId": "govind-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Govind Nagar, Chawla Market and Nandlal Chauraha were named as severely affected."
+        },
+        {
+          "spotId": "kidwai-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "gwaltoli",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Nearly a foot of water, just under the depth that closes a road."
+        },
+        {
+          "spotId": "panki",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "gujaini-bypass",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Gujaini was named among the flooded places."
+        },
+        {
+          "spotId": "kaushalpuri",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "saket-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "swaroop-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "ramadevi",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded places."
+        },
+        {
+          "spotId": "barra-vishwa-bank",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Nearly a foot of water, just under the depth that closes a road."
+        }
+      ]
+    },
+    {
+      "id": "2025-09-08",
+      "title": "8 September 2025",
+      "sourceUrl": "https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-disaster-rained-city-jammed-waterlogging-in-localities-vehicles-overturned-in-pits-2025-09-09",
+      "reports": [
+        {
+          "spotId": "juhi-khalwa",
+          "barricaded": true,
+          "depthCm": null,
+          "evidence": "Barriers closed it, and water was still being pumped out late at night."
+        },
+        {
+          "spotId": "jarib-acharya",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water from Acharya Nagar to Jarib Chowki hid the potholes."
+        },
+        {
+          "spotId": "afim-kothi",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water at Afim Kothi Chauraha hid the potholes."
+        },
+        {
+          "spotId": "gumti-crossing",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water at Gumti crossing hid the potholes."
+        },
+        {
+          "spotId": "coca-cola",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water covered the road from Coca-Cola Chauraha to the Hanuman temple."
+        },
+        {
+          "spotId": "gt-road-1",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water covered the road from Rawatpur metro station to Kalyanpur crossing."
+        },
+        {
+          "spotId": "gt-road-2",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water covered the road from Rawatpur metro station to Kalyanpur crossing."
+        },
+        {
+          "spotId": "gt-road-3",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water covered the road from Rawatpur metro station to Kalyanpur crossing."
+        },
+        {
+          "spotId": "gt-road-4",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water covered the road from Rawatpur metro station to Kalyanpur crossing."
+        },
+        {
+          "spotId": "llr-hospital",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water stood near every metro station from IIT to Hallet."
+        },
+        {
+          "spotId": "sarvodaya-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Flooded, including Model Road."
+        },
+        {
+          "spotId": "shastri-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "vijay-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "fazalganj",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "A news photo shows vehicles in water from Fazalganj Chauraha to Kabadi Market Chauraha."
+        },
+        {
+          "spotId": "govind-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Chawla Chauraha and Nandlal Chauraha were under water for hours."
+        },
+        {
+          "spotId": "kidwai-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water entered houses when the drains flowed back."
+        },
+        {
+          "spotId": "gwaltoli",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Dirty water and silt reached houses."
+        },
+        {
+          "spotId": "panki",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water stood for hours in Panki E Block."
+        },
+        {
+          "spotId": "gujaini-bypass",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Water on the bypass troubled vehicles on the service lane."
+        },
+        {
+          "spotId": "kaushalpuri",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "ashok-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "saket-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Named among the flooded localities."
+        },
+        {
+          "spotId": "nirala-nagar",
+          "barricaded": false,
+          "depthCm": null,
+          "evidence": "Flooded for hours, and water entered houses."
+        }
+      ]
+    }
+  ]
+}
