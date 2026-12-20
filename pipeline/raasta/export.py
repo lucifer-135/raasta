@@ -5,6 +5,7 @@ The map shows the average of the four traffic settings. Words such as "agreed" n
 
 import json
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -98,9 +99,7 @@ def export_all(
     trip_count: int = TRIP_COUNT,
 ) -> None:
     net, places = city.net, city.places
-    flooded = np.unique(np.concatenate([spot.edges for spot in places.spots.values()]))
-    layout = make_layout(net, flooded)
-    _write(out_dir / "city.json", _city_json(city, layout))
+    layout = export_city(city, out_dir)
 
     cases = [(NORMAL, None), (JUHI_ONLY, None)]
     for storm in places.storms.values():
@@ -131,6 +130,14 @@ def export_all(
 
     checks = json.loads((city.data_dir / "checks.json").read_text(encoding="utf-8"))
     _write(out_dir / "checks.json", [c | ({"afterResult": AFTER_RESULT[c["id"]]} if c["id"] in AFTER_RESULT else {}) for c in checks])
+
+
+def export_city(city: City, out_dir: Path) -> Layout:
+    """Writes city.json, which does not depend on any traffic run."""
+    flooded = np.unique(np.concatenate([spot.edges for spot in city.places.spots.values()]))
+    layout = make_layout(city.net, flooded)
+    _write(out_dir / "city.json", _city_json(city, layout))
+    return layout
 
 
 def pick_trips(
@@ -238,8 +245,9 @@ def _city_json(city: City, layout: Layout) -> dict:
             for i, (edges, nodes) in enumerate(zip(layout.road_edges, layout.road_paths))
         ],
         "streets": [_flat(xy[nodes]) for nodes in layout.street_paths],
-        "rail": _lines(raw / "rail.json", "railway"),
-        "river": _lines(raw / "river.json", "waterway"),
+        # Yard, siding and spur tracks bunch into a dark mass on the map and carry no through traffic.
+        "rail": _lines(raw / "rail.json", lambda tags: tags.get("railway") == "rail" and "service" not in tags),
+        "river": _lines(raw / "river.json", lambda tags: "waterway" in tags),
         "grid": {"west": layout.west, "south": layout.south, "cellM": CELL_M, "cols": layout.cols, "rows": layout.rows},
         "bridges": [
             {
@@ -259,6 +267,9 @@ def _city_json(city: City, layout: Layout) -> dict:
                 "aliases": list(s.aliases),
                 "confidence": s.confidence,
                 "outline": _flat(s.outline),
+                # The flooded roads themselves. Main roads run on past the outline, so colouring
+                # a whole main road would show far more flooding than was reported.
+                "lines": [_flat(xy[nodes]) for _, nodes in _chains(net, s.edges, split_on_change=False)],
                 "stormCount": sum(any(r.spot_id == s.id for r in storm.reports) for storm in places.storms.values()),
             }
             for s in places.spots.values()
@@ -318,12 +329,12 @@ def _chains(net: Network, edges: NDArray, split_on_change: bool) -> list[tuple[N
     return chains
 
 
-def _lines(path: Path, tag: str) -> list[list[int]]:
+def _lines(path: Path, keep: Callable[[dict], bool]) -> list[list[int]]:
     elements = json.loads(path.read_text(encoding="utf-8"))["elements"]
     return [
         _flat(to_xy([p["lat"] for p in way["geometry"]], [p["lon"] for p in way["geometry"]]))
         for way in elements
-        if tag in way.get("tags", {}) and "geometry" in way
+        if keep(way.get("tags", {})) and "geometry" in way
     ]
 
 

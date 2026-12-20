@@ -27,7 +27,9 @@ def city(tmp_path):
     raw = tmp_path / "raw"
     raw.mkdir()
     roads = square_osm() | {"osm3s": {"timestamp_osm_base": "2026-12-20T18:31:21Z"}}
-    files = {"roads.json": roads, "rail.json": {"elements": [track((-6000, 500), (-3000, 500))]}, "river.json": {"elements": []}}
+    yard = track((-6000, 520), (-5500, 520)) | {"tags": {"railway": "rail", "service": "yard"}}
+    rail = {"elements": [track((-6000, 500), (-3000, 500)), yard]}
+    files = {"roads.json": roads, "rail.json": rail, "river.json": {"elements": []}}
     for name, content in files.items():
         (raw / name).write_text(json.dumps(content), encoding="utf-8")
     return load_city(tmp_path)
@@ -97,3 +99,16 @@ def test_failed_bridge_check_carries_the_note(exported):
     notes = {check["id"]: check.get("afterResult") for check in checks}
     assert "kept the map" in notes["bridges"]
     assert notes["jams"] is None
+
+
+def test_spots_carry_the_roads_they_flood(exported):
+    city, *_ = exported
+    lines = {spot["id"]: spot["lines"] for spot in city["spots"]}
+    points = lambda line: {tuple(line[i : i + 2]) for i in range(0, len(line), 2)}
+    assert [points(line) for line in lines["juhi-khalwa"]] == [{(-5000, 0), (-5000, 1000)}]
+    assert [points(line) for line in lines["a-to-c"]] == [{(-5000, 0), (-4000, 0)}]
+
+
+def test_map_shows_running_lines_but_not_yard_tracks(exported):
+    city, *_ = exported
+    assert city["rail"] == [[-6000, 500, -3000, 500]]
