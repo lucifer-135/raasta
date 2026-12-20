@@ -9,17 +9,16 @@ from numpy.typing import NDArray
 
 from raasta.network import Network, load_network
 from raasta.places import Places, load_places
-from raasta.trips import SETTINGS, RoadState, RunResult, road_state, simulate
+from raasta.trips import RoadState, RunResult, Setting, road_state, simulate
 
 NORMAL, JUHI_ONLY = "normal", "juhi-only"
 JUHI = "juhi-khalwa"
-SETTING_BY_NAME = {setting.name: setting for setting in SETTINGS}
 
 
 class Job(NamedTuple):
     scenario: str  # "normal", "juhi-only" or the date of a storm
     fixed: str | None  # the one spot that is repaired
-    setting: str
+    setting: Setting
     seed: int
     samples: int
 
@@ -68,5 +67,4 @@ def _load_city(data_dir: Path, homes: NDArray, destinations: NDArray) -> None:
 def _run(job: Job) -> RunResult:
     assert _city is not None
     state = storm_state(_city.net, _city.places, job.scenario, job.fixed)
-    setting = SETTING_BY_NAME[job.setting]
-    return simulate(_city.net, _city.homes, _city.destinations, state, setting, job.seed, job.samples)
+    return simulate(_city.net, _city.homes, _city.destinations, state, job.setting, job.seed, job.samples)

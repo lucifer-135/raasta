@@ -5,6 +5,7 @@ import pytest
 
 from raasta.places import load_places
 from raasta.scenarios import Job, run_many, storm_state
+from raasta.trips import SETTINGS
 from square import edge, node, square_osm
 from test_places import box, spot, write_places
 
@@ -48,7 +49,7 @@ def test_fixing_a_spot_that_did_not_flood_is_rejected(square_net, folder):
 def test_run_many_returns_a_result_for_every_job(square_net, folder):
     weights = np.zeros(len(square_net.node_xy))
     weights[[node(square_net, "A"), node(square_net, "B")]] = 1
-    jobs = [Job("normal", None, "simplest", 1, 4), Job(STORM, None, "simplest", 1, 4)]
+    jobs = [Job(scenario, None, SETTINGS[0], seed=1, samples=4) for scenario in ("normal", STORM)]
     results = run_many(jobs, homes=weights, destinations=weights, data_dir=folder, workers=2)
     assert set(results) == set(jobs)
     assert results[jobs[1]].mean_minutes > results[jobs[0]].mean_minutes

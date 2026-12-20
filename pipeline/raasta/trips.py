@@ -99,7 +99,7 @@ def simulate(
             weight = homes * np.exp(-distance / setting.decay_m)
             weight = weight / weight.sum()
 
-        minutes, towards = _shortest_paths(net, state, state.minutes * noise, destination)
+        minutes, towards = shortest_paths(net, state, state.minutes * noise, destination)
         edge_share += _share_by_edge(net, weight, minutes, towards)
         unreachable += weight[~np.isfinite(minutes)].sum()
         minutes_total += weight * np.minimum(minutes, LONGEST_TRIP_MINUTES)
@@ -136,7 +136,7 @@ def _centre_boost(net: Network, setting: Setting) -> NDArray[np.float64]:
     return 1 + setting.centre_pull * np.exp(-from_centre / CENTRE_PULL_RANGE_M)
 
 
-def _shortest_paths(
+def shortest_paths(
     net: Network, state: RoadState, minutes: NDArray, destination: int
 ) -> tuple[NDArray[np.float64], NDArray[np.int32]]:
     """Minutes from every node to the destination, and the next node on the way there."""
