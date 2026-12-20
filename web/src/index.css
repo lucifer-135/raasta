@@ -1,0 +1,249 @@
+/* Colours come from PALETTE in src/map/style.ts, set as variables at start-up. */
+:root {
+  --sign: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Nirmala UI", "Kohinoor Devanagari",
+    "Noto Sans Devanagari", Mangal, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--silt);
+  font: 15px/1.45 var(--sign);
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "bar bar" "stage panel";
+  height: 100dvh;
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.55rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.mark {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mark [lang="hi"] {
+  font-size: 1.25rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.mark .place {
+  margin-left: 0.35rem;
+  padding-left: 0.65rem;
+  border-left: 1px solid color-mix(in srgb, var(--paper) 45%, transparent);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+select,
+button {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem;
+  border: 2px solid var(--paper);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.play {
+  font-weight: 700;
+}
+
+.notice {
+  margin: 0 0 0 auto;
+  padding: 0.2rem 0.6rem;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.9rem;
+}
+
+.stage {
+  grid-area: stage;
+  position: relative;
+  min-height: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.message {
+  max-width: 36rem;
+  margin: 2rem;
+  font-size: 1.1rem;
+}
+
+.panel {
+  grid-area: panel;
+  overflow-y: auto;
+  padding: 1.25rem 1.25rem 2rem;
+  border-left: 1px solid var(--casing);
+  background: var(--paper);
+}
+
+.panel h1 {
+  margin: 0 0 0.4rem;
+  font-size: 1.65rem;
+  line-height: 1.15;
+}
+
+.lead {
+  margin: 0 0 1.25rem;
+  font-size: 1.05rem;
+}
+
+.panel h2 {
+  margin: 1.25rem 0 0.35rem;
+  font-size: 1rem;
+}
+
+.reports {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reports li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--street);
+}
+
+.state {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+[data-state="closed"] .state {
+  color: var(--closed);
+}
+
+[data-state="slowed"] .state {
+  color: var(--slowedText);
+}
+
+.name [lang="hi"] {
+  display: block;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+.reports a {
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.rule,
+.credit {
+  font-size: 0.85rem;
+}
+
+.credit {
+  margin-top: 1.5rem;
+  opacity: 0.75;
+}
+
+/* Labels on the map are HTML markers. They must not catch the drag that pans the map. */
+.spot-label,
+.bridge-label {
+  pointer-events: none;
+  font: 600 12px/1.15 var(--sign);
+  font-stretch: 87.5%;
+  white-space: nowrap;
+}
+
+.spot-label {
+  padding: 2px 6px 2px 5px;
+  border-left: 4px solid var(--slowed);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.spot-label strong {
+  color: var(--slowedText);
+}
+
+.spot-label.closed {
+  border-left-color: var(--closed);
+  font-size: 13px;
+}
+
+.spot-label.closed strong {
+  color: var(--closed);
+}
+
+.spot-label.slowed {
+  display: none;
+}
+
+.map.zoomed-in .spot-label.slowed {
+  display: block;
+}
+
+.bridge-label {
+  padding: 1px 5px;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 60dvh auto;
+    grid-template-areas: "bar" "stage" "panel";
+    height: auto;
+  }
+
+  .panel {
+    border-left: 0;
+  }
+
+  .notice {
+    margin-left: 0;
+  }
+}

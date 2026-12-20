@@ -1,0 +1,35 @@
+// The pipeline projects with fixed metres per degree around this origin (pipeline/raasta/network.py).
+export const ORIGIN = { lng: 80.32, lat: 26.46 } as const
+const METRES_PER_DEGREE_LAT = 111_000
+const METRES_PER_DEGREE_LNG = 99_300
+const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6_371_008.8
+
+export function toLngLat(east: number, north: number): [number, number] {
+  return [ORIGIN.lng + east / METRES_PER_DEGREE_LNG, ORIGIN.lat + north / METRES_PER_DEGREE_LAT]
+}
+
+export function flatToLngLats(path: number[]): [number, number][] {
+  const points: [number, number][] = []
+  for (let i = 0; i < path.length; i += 2) points.push(toLngLat(path[i], path[i + 1]))
+  return points
+}
+
+const mercatorX = (lng: number) => (180 + lng) / 360
+const mercatorY = (lat: number) =>
+  (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360
+
+/** Mercator units per metre at the origin, the scale of the 3D scene. */
+export const MERCATOR_PER_METRE = 1 / (EARTH_CIRCUMFERENCE_M * Math.cos((ORIGIN.lat * Math.PI) / 180))
+
+/**
+ * Scene metres east and north of the origin in MapLibre's Mercator space. The pipeline's flat
+ * projection and Mercator drift apart by tens of metres at the edge of the city, so this goes
+ * through longitude and latitude instead of using the pipeline's metres directly.
+ */
+export function toScene(east: number, north: number): [number, number] {
+  const [lng, lat] = toLngLat(east, north)
+  return [
+    (mercatorX(lng) - mercatorX(ORIGIN.lng)) / MERCATOR_PER_METRE,
+    -(mercatorY(lat) - mercatorY(ORIGIN.lat)) / MERCATOR_PER_METRE,
+  ]
+}

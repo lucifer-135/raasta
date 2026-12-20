@@ -1,0 +1,17 @@
+import { defineConfig, devices } from "@playwright/test"
+
+export default defineConfig({
+  testDir: "e2e",
+  expect: { timeout: 15_000 },
+  use: {
+    ...devices["Desktop Chrome"],
+    baseURL: "http://localhost:4173",
+    // Headless Chromium has no GPU, so the map is drawn with the software renderer.
+    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"] },
+  },
+  webServer: {
+    command: "npm run build && npm run preview -- --port 4173 --strictPort",
+    url: "http://localhost:4173",
+    timeout: 120_000,
+  },
+})
