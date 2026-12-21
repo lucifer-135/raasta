@@ -104,3 +104,69 @@ test("the map comes back with its pins after the graphics context is lost", asyn
   await expect(pin(page, "Reported जूही खलवा पुल")).toBeVisible()
   await expect(pin(page, "Closed Juhi Khalwa")).toBeVisible()
 })
+
+const choosePhoto = async (page: Page, file: { name: string; mimeType: string; buffer: Buffer }) => {
+  const chooser = page.waitForEvent("filechooser")
+  await page.getByRole("button", { name: "Choose a photo" }).click()
+  await (await chooser).setFiles(file)
+}
+
+test("a photo becomes text that the user checks before it is read", async ({ page }) => {
+  const sent: { photo?: string; report?: string }[] = []
+  await page.route("**/api/extract", async (route) => {
+    const body = route.request().postDataJSON()
+    sent.push(body)
+    await route.fulfill({ json: body.photo ? { text: "पनकी में दो फीट पानी है।" } : { place: "पनकी", date: null, depthCm: 61 } })
+  })
+  await openBox(page)
+  await choosePhoto(page, { name: "report.png", mimeType: "image/png", buffer: await page.screenshot() })
+  await expect(page.getByRole("status")).toHaveText("Check the text against the photo, then choose Read the report.")
+  await expect(page.getByRole("img", { name: "The photo you chose" })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: "Report" })).toHaveValue("पनकी में दो फीट पानी है।")
+  expect(sent[0].photo).toMatch(/^data:image\/jpeg;base64,/)
+  await page.getByRole("button", { name: "Read the report" }).click()
+  await expect(page.getByLabel("Position on the map")).toHaveValue("panki")
+  await page.getByRole("button", { name: "Add to your list" }).click()
+  await expect(page.getByRole("img", { name: "The photo you chose" })).toHaveCount(0)
+})
+
+test("a file that is not a photo is not sent", async ({ page }) => {
+  let requests = 0
+  await page.route("**/api/extract", (route) => (requests++, route.abort()))
+  await openBox(page)
+  await page.getByRole("textbox", { name: "Report" }).fill("पनकी में पानी है।")
+  await choosePhoto(page, { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not a picture") })
+  await expect(page.getByRole("status")).toContainText("This file is not a photo that the browser can open.")
+  await expect(page.getByRole("textbox", { name: "Report" })).toHaveValue("पनकी में पानी है।")
+  expect(requests).toBe(0)
+})
+
+test("with no reading service, the sample photo still shows its text", async ({ page }) => {
+  await openBox(page)
+  await page.getByRole("button", { name: "Sample photo" }).click()
+  await expect(page.getByRole("status")).toContainText("This is the saved text of the sample photo.")
+  await page.getByRole("button", { name: "Read the report" }).click()
+  await expect(page.getByLabel("Position on the map")).toHaveValue("fazalganj")
+  await expect(page.getByLabel("Water depth in cm")).toHaveValue("46")
+})
+
+for (const [name, viewport] of [
+  ["a laptop", { width: 1280, height: 800 }],
+  ["a phone", { width: 375, height: 812 }],
+] as const) {
+  test(`on ${name} the answer comes into view by itself`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.route("**/api/extract", (route) =>
+      route.fulfill({
+        json: route.request().postDataJSON().photo ? { text: "पनकी में पानी है।" } : { place: "पनकी", date: null, depthCm: 61 },
+      }),
+    )
+    await openBox(page)
+    await page.getByRole("button", { name: "Sample photo" }).click()
+    await expect(page.getByRole("status")).toHaveText(/^Check the text/)
+    await expect(page.getByRole("status")).toBeInViewport({ ratio: 1 })
+    await page.getByRole("button", { name: "Read the report" }).click()
+    await expect(page.getByLabel("Position on the map")).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole("button", { name: "Add to your list" })).toBeInViewport({ ratio: 1 })
+  })
+}

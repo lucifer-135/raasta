@@ -4,7 +4,9 @@ import type { ReportFields } from "./extract"
  * Reports written for this app, not taken from any news site. Their answers were written by hand,
  * so the box can still be shown when the reading service or the network is down.
  */
-export const savedExamples: { title: string; report: string; fields: ReportFields }[] = [
+export type SavedExample = { title: string; report: string; fields: ReportFields }
+
+export const savedExamples: SavedExample[] = [
   {
     title: "Underpass, depth in feet",
     report: "जूही खलवा पुल के नीचे ढाई फीट पानी जमा है। बाइक और ऑटो फंस रहे हैं, लोग लौट रहे हैं।",
@@ -21,3 +23,11 @@ export const savedExamples: { title: string; report: string; fields: ReportField
     fields: { place: "तिलक नगर", date: null, depthCm: 30 },
   },
 ]
+
+/** A picture drawn for this app, and the text that is on it. */
+export const samplePhoto: SavedExample & { file: string } = {
+  title: "Sample photo",
+  file: "sample-report.jpg",
+  report: "सूचना\nफजलगंज में सुबह से डेढ़ फीट पानी भरा है। कई दोपहिया वाहन बंद हो गए हैं। कृपया दूसरे रास्ते से जाएं।",
+  fields: { place: "फजलगंज", date: null, depthCm: 46 },
+}
