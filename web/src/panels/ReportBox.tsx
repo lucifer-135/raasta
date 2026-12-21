@@ -47,7 +47,7 @@ export function ReportBox({ city, canPick, location, onLocation, added, onAdd, o
     const report = text.trim()
     if (!report || reading) return
     setReading(true)
-    setMessage("")
+    setMessage("Reading the report. This can take up to 25 seconds.")
     try {
       const fields = await readReport(report)
       show(fields, fields.place ? "" : "No place was found in this report.")

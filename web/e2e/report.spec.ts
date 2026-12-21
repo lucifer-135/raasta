@@ -28,6 +28,21 @@ test("a report is read, corrected and added as a pin", async ({ page }) => {
   await expect(pin(page, "Reported")).toHaveCount(0)
 })
 
+test("a slow answer is announced while the user waits", async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route("**/api/extract", async (route) => {
+    await held
+    await route.fulfill({ json: { place: "पनकी", date: null, depthCm: null } })
+  })
+  await openBox(page)
+  await read(page, "पनकी में पानी भरा है।")
+  await expect(page.getByRole("status")).toHaveText("Reading the report. This can take up to 25 seconds.")
+  answer()
+  await expect(page.getByLabel("Position on the map")).toHaveValue("panki")
+  await expect(page.getByRole("status")).toHaveText("")
+})
+
 test("a report without a place says so and invents none", async ({ page }) => {
   await answerWith(page, { place: null, date: null, depthCm: null })
   await openBox(page)

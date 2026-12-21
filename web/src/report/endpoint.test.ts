@@ -64,17 +64,24 @@ test("a missing key returns 503", async () => {
   expect(service).not.toHaveBeenCalled()
 })
 
-test("a slow service returns 504 after 10 s", async () => {
+test("a slow service returns 504 after 25 s", async () => {
   vi.useFakeTimers()
   service.mockImplementation(
     (_url, init) =>
       new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason))),
   )
   const pending = POST(send({ report }))
-  await vi.advanceTimersByTimeAsync(9_900)
+  await vi.advanceTimersByTimeAsync(24_900)
   expect(await Promise.race([pending, "still waiting"])).toBe("still waiting")
   await vi.advanceTimersByTimeAsync(200)
   expect((await pending).status).toBe(504)
+})
+
+test("the service's own request limit is passed on, so the user knows to wait", async () => {
+  service.mockImplementationOnce(async () => new Response("", { status: 429 }))
+  const response = await POST(send({ report }))
+  expect(response.status).toBe(429)
+  expect(await response.json()).toEqual({ error: "The reading service is busy. Wait a minute and try again." })
 })
 
 test("the log says what failed but never holds the report or the key", async () => {

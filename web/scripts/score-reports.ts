@@ -1,13 +1,17 @@
 // Scores the report reader on the labelled news sentences and writes the result for the test page.
 // Run from the project folder: node --env-file=.env web/scripts/score-reports.ts
 import { readFileSync, writeFileSync } from "node:fs"
-import { buildRequest, askModel, type ReportFields } from "../src/report/extract.ts"
+import { ServiceError, askModel, buildRequest, type ReportFields } from "../src/report/extract.ts"
 import { summarise, compareFields, type Label } from "../src/report/score.ts"
 
 const TARGET = 0.85
+// The service allows 25 requests a minute for one key. Five every 15 seconds stays below that.
 const AT_ONCE = 5
+const BATCH_MS = 15_000
 const ATTEMPTS = 3
 const TIMEOUT_MS = 30_000
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 type Labelled = Label & { id: string; sourceUrl: string }
 const root = new URL("../../", import.meta.url)
@@ -30,7 +34,7 @@ async function readSentence({ id }: Labelled): Promise<ReportFields> {
       // service failing, which says nothing about the model, so it is tried again and then stops the run.
       if (error instanceof SyntaxError) return { place: null, date: null, depthCm: null }
       if (attempt === ATTEMPTS) throw error
-      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+      await wait(error instanceof ServiceError && error.status === 429 ? 60_000 : 1000 * attempt)
     }
   }
 }
@@ -38,8 +42,11 @@ async function readSentence({ id }: Labelled): Promise<ReportFields> {
 const answers: { label: Labelled; fields: ReportFields }[] = []
 for (let i = 0; i < labels.length; i += AT_ONCE) {
   const batch = labels.slice(i, i + AT_ONCE)
+  const pause = wait(BATCH_MS)
   const fields = await Promise.all(batch.map(readSentence))
   batch.forEach((label, k) => answers.push({ label, fields: fields[k] }))
+  console.log(`${answers.length} of ${labels.length} read`)
+  if (answers.length < labels.length) await pause
 }
 
 for (const { label, fields } of answers) {
