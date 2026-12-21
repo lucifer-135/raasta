@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import type { City } from "../data/types"
 import { readReport } from "../report/client"
+import { describeWater } from "../report/describe"
 import { MAX_REPORT_LENGTH, matchSpot, type ReportFields } from "../report/extract"
 import { locationPoint, type AddedReport, type ReportLocation } from "../report/location"
 import { savedExamples } from "../report/savedExamples"
@@ -196,10 +197,7 @@ function AddedList({ added, onRemove }: Pick<Props, "added" | "onRemove">) {
           <li key={report.id}>
             <span className="name">
               {report.place}
-              <span>
-                {report.depthCm === null ? "Depth not stated" : `${report.depthCm} cm of water`},{" "}
-                {report.date ?? "date not stated"}
-              </span>
+              <span>{describeWater(report)}</span>
             </span>
             <button type="button" className="fix quiet" onClick={() => onRemove(report.id)}>
               Remove

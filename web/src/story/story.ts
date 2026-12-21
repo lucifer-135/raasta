@@ -1,4 +1,5 @@
 import type { RunData, StormRuns } from "../data/types"
+import { BRIDGE_STORM, JUHI_ONLY } from "./scenarios"
 
 export type Story = {
   stormId: string
@@ -16,7 +17,7 @@ export type StoryAction =
   | { type: "show"; view: Story["view"] }
 
 // 8 September 2025 opens the app because it is the storm whose news report names the bridges.
-export const initialStory: Story = { stormId: "2025-09-08", phase: "normal", fixedSpotId: null, view: "map" }
+export const initialStory: Story = { stormId: BRIDGE_STORM, phase: "normal", fixedSpotId: null, view: "map" }
 
 export function storyReducer(story: Story, action: StoryAction): Story {
   switch (action.type) {
@@ -24,14 +25,18 @@ export function storyReducer(story: Story, action: StoryAction): Story {
       return { ...story, phase: "storm", view: "map" }
     case "reset":
       return { ...story, phase: "normal", fixedSpotId: null }
-    case "chooseStorm":
-      return { ...story, stormId: action.stormId, phase: "normal", fixedSpotId: null, view: "map" }
+    case "chooseStorm": {
+      const view = story.view === "duty" && action.stormId !== JUHI_ONLY ? "duty" : "map"
+      return { ...story, stormId: action.stormId, phase: "normal", fixedSpotId: null, view }
+    }
     case "fix":
       // A repair only means something once the roads have flooded.
       return story.phase === "storm" ? { ...story, fixedSpotId: action.spotId } : story
     case "undoFix":
       return { ...story, fixedSpotId: null }
     case "show":
+      // The sheet plans for a whole storm, so the single closure gives way to the storm it comes from.
+      if (action.view === "duty" && story.stormId === JUHI_ONLY) return { ...initialStory, view: "duty" }
       return { ...story, view: action.view }
   }
 }

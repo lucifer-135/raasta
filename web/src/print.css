@@ -1,0 +1,38 @@
+/* Only the duty sheet is made for paper. Its text sizes are set so that a full sheet fits one A4 page. */
+@page {
+  size: A4;
+  margin: 13mm 14mm;
+}
+
+@media print {
+  :root {
+    background: none;
+    font-size: 10.5pt;
+  }
+
+  .app:has(.duty) {
+    display: block;
+    height: auto;
+    padding: 0;
+    background: none;
+  }
+
+  .app:has(.duty) :is(.bar, .panel, .duty-tools),
+  .stage:has(.duty) > :not(.duty) {
+    display: none;
+  }
+
+  .stage:has(.duty),
+  .duty {
+    position: static;
+    overflow: visible;
+    background: none;
+  }
+
+  .sheet {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+}

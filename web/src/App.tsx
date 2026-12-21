@@ -3,6 +3,8 @@ import { loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
 import { MapView } from "./map/MapView"
+import { DutySheet } from "./panels/DutySheet"
+import { buildDutySheet } from "./panels/dutyContent"
 import { ReportBox } from "./panels/ReportBox"
 import { StormPanel } from "./panels/StormPanel"
 import { locationPoint, type AddedReport, type ReportLocation } from "./report/location"
@@ -130,9 +132,27 @@ export default function App() {
         >
           Add a report
         </button>
+        <button
+          type="button"
+          disabled={!city}
+          aria-pressed={story.view === "duty"}
+          onClick={() => dispatch({ type: "show", view: story.view === "duty" ? "map" : "duty" })}
+        >
+          Duty sheet
+        </button>
         <p className="notice">Planning model, not a flood warning.</p>
       </header>
-      <main className="stage">{stage}</main>
+      <main className="stage">
+        {stage}
+        {story.view === "duty" && city && storm && shownRuns && (
+          <DutySheet
+            stormTitle={storm.title}
+            stormTotal={city.storms.length}
+            sheet={buildDutySheet(city, shownRuns, added)}
+            onClose={() => dispatch({ type: "show", view: "map" })}
+          />
+        )}
+      </main>
       <aside className="panel">
         {city && storm && !reporting && (
           <StormPanel

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import type { RunData, StormRuns } from "../data/types"
+import { BRIDGE_STORM, JUHI_ONLY } from "./scenarios"
 import { currentRun, initialStory, storyReducer } from "./story"
 
 const run = (meanMinutes: number): RunData => ({ flow: [], delay: [], meanMinutes, trips: [] })
@@ -44,4 +45,15 @@ test("playing or choosing a storm brings its findings back into view", () => {
   const reporting = storyReducer(initialStory, { type: "show", view: "report" })
   expect(storyReducer(reporting, { type: "play" }).view).toBe("map")
   expect(storyReducer(reporting, { type: "chooseStorm", stormId: "2025-08-04" }).view).toBe("map")
+})
+
+test("the duty sheet is for a whole storm, so the single closure gives way to 8 September", () => {
+  const alone = storyReducer(initialStory, { type: "chooseStorm", stormId: JUHI_ONLY })
+  expect(storyReducer(alone, { type: "show", view: "duty" })).toMatchObject({ stormId: BRIDGE_STORM, view: "duty" })
+})
+
+test("choosing another storm keeps the duty sheet open, except for the single closure", () => {
+  const duty = storyReducer(initialStory, { type: "show", view: "duty" })
+  expect(storyReducer(duty, { type: "chooseStorm", stormId: "2025-06-29" }).view).toBe("duty")
+  expect(storyReducer(duty, { type: "chooseStorm", stormId: JUHI_ONLY }).view).toBe("map")
 })

@@ -1,0 +1,51 @@
+import { expect, test, type Page } from "@playwright/test"
+
+const openSheet = async (page: Page) => {
+  await page.getByRole("button", { name: "Duty sheet" }).click()
+  return page.getByRole("article", { name: "Duty sheet" })
+}
+const pagesIn = (pdf: Buffer) => (pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length
+
+test("the duty sheet prints on one A4 page with the planning-model line", async ({ page }) => {
+  await page.route("**/api/extract", (route) =>
+    route.fulfill({ json: { place: "जूही खलवा पुल", date: "2025-09-08", depthCm: 76 } }),
+  )
+  await page.goto("/")
+  // More added reports than the sheet has room for.
+  await page.getByRole("button", { name: "Add a report" }).click()
+  for (let i = 0; i < 8; i++) {
+    await page.getByRole("textbox", { name: "Report" }).fill("जूही खलवा पुल में पानी भरा है।")
+    await page.getByRole("button", { name: "Read the report" }).click()
+    await page.getByRole("button", { name: "Add to your list" }).click()
+  }
+  const sheet = await openSheet(page)
+  await expect(sheet).toContainText("For a storm like 8 September 2025")
+  await expect(sheet).toContainText("76 cm of water, 8 September 2025")
+  await expect(sheet).toContainText("2 more reports are in your list on screen.")
+
+  await page.emulateMedia({ media: "print" })
+  await expect(sheet.getByText("Planning model, not a flood warning.")).toBeVisible()
+  await expect(sheet.getByText("Jhakarkati Flyover")).toBeVisible()
+  await expect(page.locator(".map")).toBeHidden()
+  await expect(page.getByRole("button", { name: "Print" })).toBeHidden()
+  expect(pagesIn(await page.pdf({ format: "A4" }))).toBe(1)
+})
+
+test("another storm changes the sheet, and an undecided one names no first place", async ({ page }) => {
+  await page.goto("/")
+  const sheet = await openSheet(page)
+  await expect(sheet.getByRole("region", { name: "Pump first" })).toContainText("It flooded in 4 of the 5 storms.")
+  await page.getByRole("combobox", { name: "Storm" }).selectOption("2025-06-29")
+  await expect(sheet).toContainText("For a storm like 29 June 2025")
+  await expect(sheet.getByRole("region", { name: "Pump first" })).toContainText("Too close to call")
+  await page.getByRole("button", { name: "Back to the map" }).click()
+  await expect(sheet).toBeHidden()
+})
+
+test("the duty sheet works without WebGL 2", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await page.goto("/")
+  await expect(await openSheet(page)).toContainText("Naya Flyover")
+})
