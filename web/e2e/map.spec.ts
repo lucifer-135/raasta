@@ -34,6 +34,6 @@ test("without WebGL 2 the storm picker still works", async ({ page }) => {
   })
   await page.goto("/")
   await expect(page.getByText("The map needs WebGL 2")).toBeVisible()
-  await page.getByLabel("Storm").selectOption("2025-07-05")
+  await page.getByRole("combobox", { name: "Storm" }).selectOption("2025-07-05")
   await expect(page.getByRole("heading", { name: "5 July 2025" })).toBeVisible()
 })

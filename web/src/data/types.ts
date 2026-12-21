@@ -3,7 +3,8 @@
 
 export type Road = { id: number; cls: string; name: string; path: number[] }
 
-export type Bridge = { id: string; name: string; at: [number, number]; reported: boolean }
+/** `reportedAs` is the name used by the news report that called this bridge jammed, if one did. */
+export type Bridge = { id: string; name: string; at: [number, number]; reportedAs: string | null }
 
 export type Spot = {
   id: string
@@ -34,11 +35,17 @@ export type City = {
 
 export type RunData = { flow: number[]; delay: number[]; meanMinutes: number; trips: number[][] }
 
+/** One value per traffic setting. `agreed` means it gains traffic and ranks in the top three in all of them. */
+export type BridgeResult = { id: string; gain: number[]; rank: number[]; agreed: boolean }
+
+/** `saved` is minutes off the average trip in each traffic setting. */
+export type Repair = { spotId: string; saved: number[]; agreedFirst: boolean }
+
 export type StormRuns = {
   stormId: string
   normal: RunData
   storm: RunData
   fixes: Record<string, RunData>
-  bridges: { id: string; gain: number[]; rank: number[]; agreed: boolean }[]
-  repairs: { spotId: string; saved: number[]; agreedFirst: boolean }[]
+  bridges: BridgeResult[]
+  repairs: Repair[]
 }

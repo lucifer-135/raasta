@@ -79,7 +79,14 @@ def test_closing_the_underpass_moves_traffic_to_the_bridge(exported):
     city, _, juhi_only, _ = exported
     assert [b["id"] for b in juhi_only["bridges"]] == ["square"]
     assert juhi_only["bridges"][0]["gain"][0] > 0
-    assert [b["id"] for b in city["bridges"] if b["reported"]] == ["square"]
+    assert [b["id"] for b in city["bridges"] if b["reportedAs"]] == ["square"]
+
+
+def test_a_reported_bridge_carries_the_name_the_news_used(exported):
+    city, *_ = exported
+    names = {bridge["id"]: bridge["reportedAs"] for bridge in city["bridges"]}
+    assert names.pop("square") == "Square bridge"
+    assert set(names.values()) <= {None}
 
 
 def test_fixes_cover_every_spot_in_the_storm(exported):

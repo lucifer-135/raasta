@@ -10,7 +10,7 @@ const city = {
     { id: 1, cls: "primary", name: "", path: [3000, -1000, 3000, 1000] },
   ],
   rail: [[-5000, 0, 5000, 0]],
-  bridges: [{ id: "naya", name: "Naya Flyover", at: [10, 20], reported: true }],
+  bridges: [{ id: "naya", name: "Naya Flyover", at: [10, 20], reportedAs: "Naya Pul" }],
 } as unknown as City
 
 test("only the road that crosses the railway at a listed bridge gets a deck", () => {

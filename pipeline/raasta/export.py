@@ -281,7 +281,8 @@ def _city_json(city: City, layout: Layout) -> dict:
                 "id": c.id,
                 "name": places.bridges[c.id].name if c.id in places.bridges else c.name,
                 "at": _flat(to_xy(c.lat, c.lon)[None]),
-                "reported": c.id in places.bridges,
+                # The name the news report used, or None if it did not name this bridge.
+                "reportedAs": places.bridges[c.id].reported_as if c.id in places.bridges else None,
             }
             for c in city.crossings
             if c.kind == "bridge"

@@ -144,6 +144,115 @@ button {
   font-size: 1rem;
 }
 
+.panel h2 + p {
+  margin: 0 0 0.6rem;
+}
+
+/* Stays in view while the panel scrolls, because any fix in the list below changes these figures. */
+.trip {
+  position: sticky;
+  top: -1.25rem;
+  z-index: 1;
+  margin: 0 -1.25rem;
+  padding: 0.75rem 1.25rem;
+  border-block: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.trip h2 {
+  margin: 0 0 0.2rem;
+}
+
+.trip dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.trip dt {
+  font-size: 0.85rem;
+}
+
+.trip dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.trip [data-figure="storm"] dd {
+  color: var(--closedText);
+}
+
+.trip [data-figure="fixed"] dd {
+  color: var(--action);
+}
+
+.trip p {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+}
+
+.panel .note {
+  font-size: 0.9rem;
+}
+
+.panel a {
+  color: var(--ink);
+}
+
+.bridges {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.bridges th,
+.bridges td {
+  padding: 0.4rem 0.5rem 0.4rem 0;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.bridges thead th {
+  border-top: 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.bridges.compared {
+  table-layout: fixed;
+}
+
+.bridges.compared :is(th, td):nth-child(1) {
+  width: 33%;
+}
+
+.bridges.compared :is(th, td):nth-child(4) {
+  width: 20%;
+}
+
+[data-match="Match"] .match {
+  color: var(--action);
+  font-weight: 700;
+}
+
+[data-match="Miss"] .match {
+  color: var(--closedText);
+  font-weight: 700;
+}
+
+.first-repair p {
+  margin: 0.5rem 0;
+}
+
+.first-repair .name {
+  font-size: 1.1rem;
+}
+
 .reports {
   margin: 0;
   padding: 0;
@@ -284,8 +393,8 @@ button {
   font-weight: 600;
 }
 
-/* Only the closed road gets a full button. Twenty more would bury the list. */
-[data-state="slowed"] .fix {
+/* Only the first repair gets a full button. Twenty more would bury the list. */
+.fix.quiet {
   min-height: 1.5rem;
   margin-top: 0;
   padding: 0;

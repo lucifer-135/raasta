@@ -80,7 +80,7 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge }: 
       showSlowedLabels()
       setReady({ map: created, layer })
     })
-    const bridgePins = city.bridges.filter((b) => b.reported).map((b) => addPin(created, "bridge-label", b.at, b.name))
+    const bridgePins = city.bridges.filter((b) => b.reportedAs).map((b) => addPin(created, "bridge-label", b.at, b.name))
     bridgePins.forEach((pin) => pins.current.add(pin))
     return () => {
       setReady(null)

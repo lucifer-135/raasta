@@ -3,7 +3,7 @@ import type { City, Storm } from "../data/types"
 export const JUHI_ONLY = "juhi-only"
 const JUHI = "juhi-khalwa"
 // The storm whose news report says where the underpass's traffic went.
-const BRIDGE_STORM = "2025-09-08"
+export const BRIDGE_STORM = "2025-09-08"
 
 /**
  * The storms, followed by one view with only Juhi Khalwa closed. That view is the one the news
