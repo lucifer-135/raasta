@@ -166,9 +166,9 @@ def pick_trips(
 
 
 def trip_points(net: Network, state: RoadState, pairs: list[tuple[int, int]]) -> list[NDArray]:
-    """Each trip's route in this state, as 32 points evenly spaced along it."""
+    """Each trip's route in this state, as the 32 points that follow its roads most closely."""
     trees = {d: shortest_paths(net, state, state.minutes, d)[1] for d in {d for _, d in pairs}}
-    return [_even_points(net.node_xy[_route(trees[destination], home, destination)]) for home, destination in pairs]
+    return [_shape_points(net.node_xy[_route(trees[destination], home, destination)]) for home, destination in pairs]
 
 
 def _route(towards: NDArray, home: int, destination: int) -> NDArray[np.int64]:
@@ -182,12 +182,39 @@ def _route(towards: NDArray, home: int, destination: int) -> NDArray[np.int64]:
     return np.array(nodes)
 
 
-def _even_points(line: NDArray) -> NDArray:
+def _shape_points(line: NDArray) -> NDArray:
+    """Reduces a route to TRIP_POINTS points, adding each time the one the drawn line misses by most.
+
+    Evenly spaced points cut the corners of a typical trip by up to 150 m, which draws traffic
+    across houses and beside the bridges it uses.
+    """
     if len(line) == 1:
         return np.repeat(line, TRIP_POINTS, axis=0)
-    along = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
-    wanted = np.linspace(0, along[-1], TRIP_POINTS)
-    return np.stack([np.interp(wanted, along, line[:, 0]), np.interp(wanted, along, line[:, 1])], axis=1)
+    kept = [0, len(line) - 1]
+    misses = [_largest_miss(line, *kept)]  # one (distance, node) for each gap between kept nodes
+    while len(kept) < min(TRIP_POINTS, len(line)):
+        gap = max(range(len(misses)), key=lambda i: misses[i][0])
+        node = misses[gap][1]
+        misses[gap : gap + 1] = [_largest_miss(line, kept[gap], node), _largest_miss(line, node, kept[gap + 1])]
+        kept.insert(gap + 1, node)
+    points = [line[node].astype(float) for node in kept]
+    while len(points) < TRIP_POINTS:  # a short route has fewer nodes than points to give
+        gap = max(range(len(points) - 1), key=lambda i: math.dist(points[i], points[i + 1]))
+        points.insert(gap + 1, (points[gap] + points[gap + 1]) / 2)
+    return np.array(points)
+
+
+def _largest_miss(line: NDArray, first: int, last: int) -> tuple[float, int]:
+    """The node between two others that lies furthest from the straight line joining them."""
+    between = line[first + 1 : last]
+    if len(between) == 0:
+        return -1.0, first
+    start, step = line[first], line[last] - line[first]
+    length = max(float(step @ step), 1e-9)
+    along = np.clip((between - start) @ step / length, 0, 1)
+    misses = np.hypot(*(between - start - along[:, None] * step).T)
+    worst = int(misses.argmax())
+    return float(misses[worst]), first + 1 + worst
 
 
 def _bridge_results(city: City, stormy: list[RunResult], normal: list[RunResult]) -> list[dict]:

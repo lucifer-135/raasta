@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from raasta.checks import load_city
-from raasta.export import bridge_agreed, export_all, make_layout, run_data
+from raasta.export import TRIP_POINTS, _shape_points, bridge_agreed, export_all, make_layout, run_data
 from raasta.trips import SETTINGS, road_state, simulate
 from square import edge, node, square_osm, track
 from test_places import box, spot, write_places
@@ -112,3 +112,18 @@ def test_spots_carry_the_roads_they_flood(exported):
 def test_map_shows_running_lines_but_not_yard_tracks(exported):
     city, *_ = exported
     assert city["rail"] == [[-6000, 500, -3000, 500]]
+
+
+def test_a_drawn_trip_keeps_to_its_road():
+    # A long way east with a short step south, which evenly spaced points would cut across.
+    route = np.array([[100 * i, 0] for i in range(31)] + [[3000, -100]] + [[3100 + 100 * i, -100] for i in range(30)])
+    drawn = _shape_points(route)
+    assert len(drawn) == TRIP_POINTS
+    assert {(0, 0), (3000, 0), (3000, -100), (6000, -100)} <= {tuple(point) for point in drawn}
+
+
+def test_a_short_trip_still_has_every_point():
+    drawn = _shape_points(np.array([[0, 0], [100, 0]]))
+    assert len(drawn) == TRIP_POINTS
+    assert (np.diff(drawn[:, 0]) > 0).all()
+    assert (_shape_points(np.array([[5, 7]])) == [5, 7]).all()
