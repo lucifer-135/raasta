@@ -61,3 +61,13 @@ test("the map stops drawing while a sheet covers it, and starts again after", as
   await page.getByRole("button", { name: "Back to the map" }).click()
   await expect.poll(() => drawsIn(500)).toBeGreaterThan(0)
 })
+
+test("the key says what the lights are and what the water does not show", async ({ page }) => {
+  await page.goto("/")
+  const key = page.getByRole("list", { name: "Map key" })
+  await expect(key).toContainText("Homes: one light for every 100 people")
+  await expect(key).not.toContainText("Water")
+  await expect(page.getByText("Population: WorldPop 2020").first()).toBeVisible()
+  await page.getByRole("button", { name: "Play the storm" }).click()
+  await expect(key).toContainText("Water: a reported place, not how far it spread")
+})

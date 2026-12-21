@@ -1,6 +1,9 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial, type IUniform } from "three"
+import { BufferAttribute, BufferGeometry, DoubleSide, Object3D, ShaderMaterial, type IUniform } from "three"
 import { drawnColour } from "./colour"
 import { GROUND_GLSL, HAZE_GLSL, type SharedUniforms } from "./hills"
+import { PALETTE } from "./style"
+import { disposeTiles, tiled } from "./tiles"
+import { NOISE_GLSL } from "./water"
 
 /** A line in scene metres. `lift` says how far up a bridge each point is, 0 to 1. */
 export type Line = { points: number[]; width?: number; lift?: number[] }
@@ -36,10 +39,12 @@ const ribbonVertex = /* glsl */ `
   uniform float uRise;
   uniform float uBias;
   varying float vSide;
+  varying vec2 vAt;
   void main() {
     float halfWidth = max(uHalfWidth * aStyle.y, 0.5) + 0.7;
     vSide = aStyle.x * halfWidth;
     vec2 at = position.xy + aNormal * aStyle.x * halfWidth * uPixel;
+    vAt = at / uPixel;
     gl_Position = place(vec3(at, groundHeight(position.xy) + aStyle.z * uDeck * uRise), uBias);
   }
 `
@@ -50,10 +55,20 @@ const ribbonFragment = /* glsl */ `
   uniform vec3 uColour;
   uniform float uHalfWidth;
   uniform float uOpacity;
+  uniform vec3 uGlint;
+  uniform float uFlows;
+  uniform float uTime;
   varying float vSide;
+  varying vec2 vAt;
+  ${NOISE_GLSL}
   void main() {
+    vec3 colour = uColour;
+    if (uFlows > 0.0) {
+      float ripple = noise(vAt * vec2(0.05, 0.3) + uTime * vec2(0.3, 0.5)) * noise(vAt * vec2(0.09, 0.2) - uTime * vec2(0.4, 0.2));
+      colour = mix(uColour * 0.9, uGlint, smoothstep(0.25, 0.65, ripple) * 0.6);
+    }
     float edge = 1.0 - smoothstep(max(uHalfWidth - 0.5, 0.0), max(uHalfWidth, 0.5) + 0.7, abs(vSide));
-    gl_FragColor = vec4(hazed(uColour), edge * uOpacity * (1.0 - 0.6 * vHaze));
+    gl_FragColor = vec4(hazed(colour), edge * uOpacity * (1.0 - 0.6 * vHaze));
   }
 `
 
@@ -64,20 +79,28 @@ export type RibbonStyle = {
   bias?: number
   rise?: IUniform
   deck: IUniform
+  /** Draws moonlight on moving water. */
+  flows?: boolean
 }
 
 /** Lines of a fixed width on screen, lying on the ground or on a bridge deck. */
 export class Ribbons {
-  readonly mesh: Mesh
-  private readonly geometry = new BufferGeometry()
+  readonly mesh = new Object3D()
   private readonly material: ShaderMaterial
 
-  constructor(lines: Line[], shared: SharedUniforms, style: RibbonStyle, renderOrder: number) {
+  constructor(
+    lines: Line[],
+    shared: SharedUniforms,
+    style: RibbonStyle,
+    private readonly renderOrder: number,
+  ) {
     this.material = new ShaderMaterial({
       uniforms: {
         ...shared,
         uColour: { value: drawnColour(style.colour) },
         uOpacity: { value: style.opacity ?? 1 },
+        uGlint: { value: drawnColour(PALETTE.glint) },
+        uFlows: { value: style.flows ? 1 : 0 },
         uHalfWidth: { value: 1 },
         uBias: { value: style.bias ?? 0.01 },
         uDeck: style.deck,
@@ -89,9 +112,6 @@ export class Ribbons {
       depthWrite: false,
       side: DoubleSide,
     })
-    this.mesh = new Mesh(this.geometry, this.material)
-    this.mesh.frustumCulled = false
-    this.mesh.renderOrder = renderOrder
     this.setLines(lines)
   }
 
@@ -114,10 +134,13 @@ export class Ribbons {
       index.set([v, v + 1, v + 2, v + 1, v + 3, v + 2], next)
       next += 6
     })
-    this.geometry.setAttribute("position", new BufferAttribute(position, 3))
-    this.geometry.setAttribute("aNormal", new BufferAttribute(normal, 2))
-    this.geometry.setAttribute("aStyle", new BufferAttribute(style, 3))
-    this.geometry.setIndex(new BufferAttribute(index, 1))
+    const geometry = new BufferGeometry()
+    geometry.setAttribute("position", new BufferAttribute(position, 3))
+    geometry.setAttribute("aNormal", new BufferAttribute(normal, 2))
+    geometry.setAttribute("aStyle", new BufferAttribute(style, 3))
+    geometry.setIndex(new BufferAttribute(index, 1))
+    disposeTiles(this.mesh)
+    for (const tile of tiled(geometry, this.material, this.renderOrder)) this.mesh.add(tile)
   }
 
   setWidth(pixels: number): void {
@@ -125,7 +148,7 @@ export class Ribbons {
   }
 
   dispose(): void {
-    this.geometry.dispose()
+    disposeTiles(this.mesh)
     this.material.dispose()
   }
 }

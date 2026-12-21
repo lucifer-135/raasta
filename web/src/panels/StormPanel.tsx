@@ -71,7 +71,9 @@ export function StormPanel({ city, storm, story, runs, underpassRuns, dispatch }
         A road counts as closed when the report says it was barricaded or under at least 30 cm of water. Other
         reported roads are slowed to 5 km/h.
       </p>
-      <p className="credit">Roads © OpenStreetMap contributors, downloaded {city.osmTime.slice(0, 10)}.</p>
+      <p className="credit">
+        Roads © OpenStreetMap contributors, downloaded {city.osmTime.slice(0, 10)}. Population: WorldPop 2020 (CC BY 4.0).
+      </p>
     </section>
   )
 }

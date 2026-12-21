@@ -707,6 +707,22 @@ button:disabled {
   background: var(--slowed);
 }
 
+.swatch.water {
+  height: 8px;
+  border: 1px solid var(--glint);
+  border-radius: 4px;
+  background: var(--water);
+}
+
+.swatch.home {
+  justify-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--home);
+  box-shadow: 0 0 5px 1px var(--home);
+}
+
 .swatch.planned {
   height: 6px;
   background: var(--planned);

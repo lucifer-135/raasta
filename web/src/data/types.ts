@@ -27,6 +27,8 @@ export type City = {
   streets: number[][]
   rail: number[][]
   river: number[][]
+  /** One point for every `peoplePerLight` people, in the 100 m cell where they live. */
+  homes: { peoplePerLight: number; at: number[] }
   grid: { west: number; south: number; cellM: number; cols: number; rows: number }
   bridges: Bridge[]
   spots: Spot[]

@@ -10,7 +10,8 @@ export const POINTS_PER_TRIP = 32
 // them everywhere, or it would cut through hills and miss the rise and fall of a bridge.
 export const DRAWN_POINTS = 200
 // Screen sizes, turned into metres for the current zoom each frame.
-const HALF_WIDTH_PX = 1.7
+const HALF_WIDTH_PX = 1.5
+const GLOW_PX = 4.5
 const GAP_PX = 46
 const SPEED_PX_PER_S = 42
 
@@ -53,7 +54,7 @@ const vertexShader = /* glsl */ `
   varying float vSide;
   varying float vAlong;
   void main() {
-    float halfWidth = ${HALF_WIDTH_PX.toFixed(1)} + 0.7;
+    float halfWidth = ${GLOW_PX.toFixed(1)};
     vSide = aSide.x * halfWidth;
     vAlong = aTrip.x / (${GAP_PX.toFixed(1)} * uPixel) + aSide.y;
     vec2 at = position.xy + aNormal * aSide.x * halfWidth * uPixel;
@@ -67,15 +68,20 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   ${HAZE_GLSL}
   uniform vec3 uColour;
+  uniform vec3 uGlow;
   uniform float uTravelled;
   varying float vSide;
   varying float vAlong;
   void main() {
     float behind = fract(vAlong - uTravelled);
     float light = behind < 0.62 ? pow(behind / 0.62, 1.8) : 0.0;
-    float edge = 1.0 - smoothstep(${(HALF_WIDTH_PX - 0.6).toFixed(1)}, ${(HALF_WIDTH_PX + 0.7).toFixed(1)}, abs(vSide));
-    vec3 colour = mix(uColour, vec3(1.0), smoothstep(0.7, 1.0, light) * 0.6);
-    gl_FragColor = vec4(colour, edge * (0.16 + 0.84 * light) * (1.0 - 0.6 * vHaze));
+    float from = abs(vSide);
+    float core = 1.0 - smoothstep(${(HALF_WIDTH_PX - 0.6).toFixed(1)}, ${(HALF_WIDTH_PX + 0.7).toFixed(1)}, from);
+    float halo = exp(-from * from / 6.0) * (1.0 - smoothstep(3.0, ${GLOW_PX.toFixed(1)}, from));
+    // The glow is a deeper yellow than the light, so many streams on one road never wash out to white.
+    vec3 colour = mix(uGlow, mix(uColour, vec3(1.0), smoothstep(0.7, 1.0, light) * 0.6), core);
+    float strength = max(core * (0.14 + 0.86 * light), halo * light * 0.34);
+    gl_FragColor = vec4(colour, strength * (1.0 - 0.6 * vHaze));
   }
 `
 
@@ -116,7 +122,13 @@ export class TrafficRibbons {
     this.geometry.setAttribute("aTrip", this.trip)
     this.geometry.setIndex(index)
     this.material = new ShaderMaterial({
-      uniforms: { ...shared, uColour: { value: drawnColour(PALETTE.traffic) }, uTravelled: { value: 0 }, uDeck: deck },
+      uniforms: {
+        ...shared,
+        uColour: { value: drawnColour(PALETTE.traffic) },
+        uGlow: { value: drawnColour(PALETTE.trafficGlow) },
+        uTravelled: { value: 0 },
+        uDeck: deck,
+      },
       vertexShader,
       fragmentShader,
       transparent: true,

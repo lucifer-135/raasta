@@ -6,18 +6,23 @@ type StyleSpecification = Exclude<MapOptions["style"], string | undefined>
 // The one source of the app's colours. The 3D scene reads them here and the page reads them as
 // CSS variables (see applyPalette), so a change in one place changes both.
 export const PALETTE = {
-  ground: "#0b3f49", // the city on a monsoon night
-  haze: "#072d35", // what the distance fades into
-  frame: "#072d35", // bar and border around the map
-  street: "#2c7f8b",
-  road: "#6db4bb",
+  ground: "#072c35", // the city on a monsoon night
+  haze: "#04222a", // what the distance fades into
+  frame: "#04222a", // bar and border around the map
+  street: "#1d6470",
+  road: "#5b9ea6",
+  home: "#ffb35c", // lamps where people live
+  water: "#1f8fb5", // the flood
+  glint: "#d3f5ff", // sky on water, and rain
   river: "#2a9fc0",
+  railBed: "#4d6a6e",
   rail: "#dfeae6",
   deck: "#f1f5f3",
   delayLow: "#175272", // ground that the flood slows a little
   delayHigh: "#a94fe0", // ground that it slows a lot
   contour: "#cdf7ee",
   traffic: "#ffd84a", // headlights
+  trafficGlow: "#e8b400",
   closed: "#ff4a4a",
   slowed: "#ff9a3d",
   planned: "#5fe39a",
@@ -34,7 +39,7 @@ export function applyPalette(root: HTMLElement): void {
   for (const [name, colour] of Object.entries(PALETTE)) root.style.setProperty(`--${name}`, colour)
 }
 
-export const OSM_ATTRIBUTION = "© OpenStreetMap contributors"
+export const ATTRIBUTION = "© OpenStreetMap contributors. Population: WorldPop 2020"
 
 /** MapLibre only moves the camera and paints the background. SceneLayer draws the city in 3D. */
 export const makeStyle = (): StyleSpecification => ({

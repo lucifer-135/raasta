@@ -90,6 +90,7 @@ export default function App() {
         runKey={runKey}
         playing={story.phase === "storm"}
         plannedBridge={story.fixedSpotId === PLANNED_BRIDGE_SPOT}
+        raining={story.phase === "storm" && story.stormId !== JUHI_ONLY}
         covered={story.view === "duty" || story.view === "tests"}
         reports={added}
         draftAt={draftAt}

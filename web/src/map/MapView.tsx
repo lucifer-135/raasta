@@ -6,7 +6,7 @@ import { middlePoint, toLngLat, toMetres } from "./geometry"
 import { PLANNED_BRIDGE_SPOT } from "./bridges"
 import { MAX_MINUTES } from "./hills"
 import { SceneLayer } from "./SceneLayer"
-import { OSM_ATTRIBUTION, makeStyle } from "./style"
+import { ATTRIBUTION, makeStyle } from "./style"
 
 // MapLibre looks for its worker beside its own module, but the bundle moves MapLibre into the
 // app's file and leaves the worker behind. Without this the map never finishes loading.
@@ -32,6 +32,7 @@ type Props = {
   runKey: string
   playing: boolean
   plannedBridge: boolean
+  raining: boolean
   /** A sheet lies over the map. */
   covered: boolean
   /** Reports the user added, and the one still being checked. */
@@ -56,6 +57,7 @@ export function MapView({
   runKey,
   playing,
   plannedBridge,
+  raining,
   covered,
   reports,
   draftAt,
@@ -85,7 +87,7 @@ export function MapView({
       attributionControl: false,
       canvasContextAttributes: { antialias: true },
     })
-    created.addControl(new AttributionControl({ compact: false, customAttribution: OSM_ATTRIBUTION }), "bottom-right")
+    created.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), "bottom-right")
     created.addControl(new NavigationControl({ visualizePitch: true }), "top-right")
     const showSlowedLabels = () =>
       container.current?.classList.toggle("zoomed-in", created.getZoom() >= SLOWED_LABEL_ZOOM)
@@ -142,7 +144,7 @@ export function MapView({
 
   useEffect(() => {
     if (!ready) return
-    ready.layer.setFlooded(flooded)
+    ready.layer.setFlooded(flooded, raining)
     const added = flooded.flatMap((report) => {
       const spot = city.spots.find((s) => s.id === report.spotId)
       if (!spot) return []
@@ -151,7 +153,7 @@ export function MapView({
       return [addPin(ready.map, `spot-label ${state}`, middlePoint(spot.lines), spot.nameEn, word)]
     })
     return keepPins(pins.current, added)
-  }, [ready, city, flooded])
+  }, [ready, city, flooded, raining])
 
   useEffect(() => {
     if (!ready) return
@@ -192,6 +194,9 @@ export function MapView({
             <li>
               <span className="swatch slowed" /> Slowed road
             </li>
+            <li>
+              <span className="swatch water" /> Water: a reported place, not how far it spread
+            </li>
           </>
         )}
         {plannedBridge && (
@@ -201,6 +206,13 @@ export function MapView({
         )}
         <li>
           <span className="swatch traffic" /> Trips {playing ? "the flood sends" : "this flood would send"} another way
+        </li>
+        <li>
+          <span className="swatch home" />
+          <span>
+            <span className="detail">Homes: one light for every </span>
+            {city.homes.peoplePerLight} people
+          </span>
         </li>
         <li>
           <span className="swatch rail" /> Railway and its bridges, drawn taller than they are
