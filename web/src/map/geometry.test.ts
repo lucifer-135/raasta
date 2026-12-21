@@ -1,6 +1,6 @@
 import { MercatorCoordinate } from "maplibre-gl"
 import { expect, test } from "vitest"
-import { ORIGIN, flatToLngLats, toLngLat, toScene } from "./geometry"
+import { ORIGIN, subdivide, toLngLat, toScene } from "./geometry"
 
 test("toLngLat inverts the pipeline's projection", () => {
   const [lng, lat] = toLngLat(1251.18, -865.8)
@@ -22,9 +22,7 @@ test("toScene matches MapLibre within 1 m at the corner of the study box", () =>
   }
 })
 
-test("flatToLngLats pairs up a flat list of metres", () => {
-  expect(flatToLngLats([0, 0, 99300, 111000])).toEqual([
-    [80.32, 26.46],
-    [81.32, 27.46],
-  ])
+test("subdivide keeps every point and leaves no gap longer than the step", () => {
+  const path = subdivide([0, 0, 100, 0, 100, 10], 30)
+  expect(path).toEqual([0, 0, 25, 0, 50, 0, 75, 0, 100, 0, 100, 10])
 })

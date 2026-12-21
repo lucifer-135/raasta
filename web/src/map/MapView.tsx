@@ -1,10 +1,12 @@
-import { AttributionControl, Map, Marker, NavigationControl, setWorkerUrl, type GeoJSONSource } from "maplibre-gl"
+import { AttributionControl, Map, Marker, NavigationControl, setWorkerUrl, type PointLike } from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { useEffect, useRef, useState } from "react"
 import type { City, Report, RunData } from "../data/types"
 import { toLngLat } from "./geometry"
+import { PLANNED_BRIDGE_SPOT } from "./bridges"
+import { MAX_MINUTES } from "./hills"
 import { SceneLayer } from "./SceneLayer"
-import { floodedRoads, makeStyle } from "./style"
+import { OSM_ATTRIBUTION, makeStyle } from "./style"
 
 // MapLibre looks for its worker beside its own module, but the bundle moves MapLibre into the
 // app's file and leaves the worker behind. Without this the map never finishes loading.
@@ -13,56 +15,77 @@ setWorkerUrl(workerUrl)
 // Between Govindnagar and Naya flyovers, so Juhi Khalwa and the three reported bridges start in view.
 const START_CENTRE: [number, number] = [80.326, 26.451]
 // Slowed spots are many; their labels appear only once the map is close enough to separate them.
-const SLOWED_LABEL_ZOOM = 13.5
-const STORM_PITCH = 50
+const SLOWED_LABEL_ZOOM = 13.8
+const DRY_VIEW = { pitch: 45, bearing: 0 }
+const STORM_VIEW = { pitch: 62, bearing: -18 }
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-type Props = { city: City; flooded: Report[]; run: RunData | null; runKey: string; tilted: boolean }
+type Props = {
+  city: City
+  flooded: Report[]
+  run: RunData | null
+  runKey: string
+  playing: boolean
+  plannedBridge: boolean
+}
+/** A label and the place it belongs to, in pipeline metres. */
+type Pin = { marker: Marker; at: [number, number]; shown: string }
 
 /**
- * Draws the city, the roads a storm closes or slows, and the Three.js traffic and delay ground.
+ * Holds the map: MapLibre moves the camera and carries the labels, SceneLayer draws the city.
  * Labels are HTML, so no font service is needed. `data-run` names the run on screen.
  */
-export function MapView({ city, flooded, run, runKey, tilted }: Props) {
+export function MapView({ city, flooded, run, runKey, playing, plannedBridge }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState<{ map: Map; layer: SceneLayer } | null>(null)
   const shownStorm = useRef<string | null>(null)
+  const pins = useRef(new Set<Pin>())
 
   useEffect(() => {
     if (!container.current) return
     const created = new Map({
       container: container.current,
-      style: makeStyle(city),
+      style: makeStyle(),
       center: START_CENTRE,
       zoom: 13.3,
       minZoom: 11,
       maxZoom: 17,
+      maxPitch: 70,
+      ...DRY_VIEW,
       maxBounds: [
         [80.17, 26.34],
         [80.47, 26.58],
       ],
       attributionControl: false,
+      canvasContextAttributes: { antialias: true },
     })
-    created.addControl(new AttributionControl({ compact: false }), "bottom-right")
+    created.addControl(new AttributionControl({ compact: false, customAttribution: OSM_ATTRIBUTION }), "bottom-right")
     created.addControl(new NavigationControl({ visualizePitch: true }), "top-right")
     const showSlowedLabels = () =>
       container.current?.classList.toggle("zoomed-in", created.getZoom() >= SLOWED_LABEL_ZOOM)
     created.on("zoom", showSlowedLabels)
     created.on("load", () => {
-      const layer = new SceneLayer(city.grid, prefersReducedMotion())
-      created.addLayer(layer, "flooded") // closures stay on top of the traffic
+      const layer = new SceneLayer(city, prefersReducedMotion())
+      created.addLayer(layer)
+      // MapLibre places labels on the flat map; this moves them up onto the hills and bridges.
+      created.on("render", () => {
+        for (const pin of pins.current) {
+          const [x, y] = layer.offsetOnScreen(...pin.at).map(Math.round)
+          if (pin.shown === `${x},${y}`) continue
+          pin.shown = `${x},${y}`
+          pin.marker.setOffset([x, y])
+        }
+      })
       showSlowedLabels()
       setReady({ map: created, layer })
     })
-    for (const bridge of city.bridges.filter((b) => b.reported)) {
-      new Marker({ element: label("bridge-label", bridge.name), anchor: "bottom", offset: [0, -8] })
-        .setLngLat(toLngLat(...bridge.at))
-        .addTo(created)
-    }
+    const bridgePins = city.bridges.filter((b) => b.reported).map((b) => addPin(created, "bridge-label", b.at, b.name))
+    bridgePins.forEach((pin) => pins.current.add(pin))
     return () => {
       setReady(null)
       shownStorm.current = null
+      pins.current.clear()
       created.remove()
     }
   }, [city])
@@ -78,62 +101,100 @@ export function MapView({ city, flooded, run, runKey, tilted }: Props) {
 
   useEffect(() => {
     if (!ready) return
-    ready.map.easeTo({ pitch: tilted ? STORM_PITCH : 0, duration: prefersReducedMotion() ? 0 : 1200 })
-  }, [ready, tilted])
+    ready.map.easeTo({ ...(playing ? STORM_VIEW : DRY_VIEW), duration: prefersReducedMotion() ? 0 : 1800 })
+  }, [ready, playing])
 
   useEffect(() => {
     if (!ready) return
-    const spots = flooded.flatMap((report) => city.spots.filter((spot) => spot.id === report.spotId))
-    const closedIds = new Set(flooded.filter((r) => r.closed).map((r) => r.spotId))
-    ready.map.getSource<GeoJSONSource>("flooded")?.setData(floodedRoads(spots, closedIds))
-    const markers = spots.map((spot) => {
-      const state = closedIds.has(spot.id) ? "closed" : "slowed"
-      const element = label(`spot-label ${state}`, spot.nameEn, state === "closed" ? "Closed" : "Slowed")
-      element.dataset.spot = spot.id
-      return new Marker({ element, anchor: "left", offset: [10, 0] })
-        .setLngLat(labelPoint(spot.lines))
-        .addTo(ready.map)
+    ready.layer.setPlannedBridge(plannedBridge)
+    const spot = city.spots.find((s) => s.id === PLANNED_BRIDGE_SPOT)
+    if (!plannedBridge || !spot) return
+    return keepPins(pins.current, [addPin(ready.map, "bridge-label planned", middlePoint(spot.lines), "Planned bridge")])
+  }, [ready, city, plannedBridge])
+
+  useEffect(() => {
+    if (!ready) return
+    ready.layer.setFlooded(flooded)
+    const added = flooded.flatMap((report) => {
+      const spot = city.spots.find((s) => s.id === report.spotId)
+      if (!spot) return []
+      const state = report.closed ? "closed" : "slowed"
+      const word = report.closed ? "Closed" : "Slowed"
+      return [addPin(ready.map, `spot-label ${state}`, middlePoint(spot.lines), spot.nameEn, word)]
     })
-    return () => markers.forEach((marker) => marker.remove())
+    return keepPins(pins.current, added)
   }, [ready, city, flooded])
 
   return (
     <>
       <div ref={container} className="map" aria-label="Map of Kanpur roads" role="region" />
       <ul className="legend" aria-label="Map key">
+        {playing && (
+          <>
+            <li>
+              <span className="swatch closed" /> Closed road
+            </li>
+            <li>
+              <span className="swatch slowed" /> Slowed road
+            </li>
+          </>
+        )}
+        {plannedBridge && (
+          <li>
+            <span className="swatch planned" /> Planned bridge, roughly where it would stand
+          </li>
+        )}
         <li>
-          <span className="swatch closed" /> Closed road
+          <span className="swatch traffic" /> Trips {playing ? "the flood sends" : "this flood would send"} another way
         </li>
         <li>
-          <span className="swatch slowed" /> Slowed road
+          <span className="swatch rail" /> Railway and its bridges, drawn taller than they are
         </li>
-        <li>
-          <span className="swatch traffic" /> Sample trips, moving towards where they are going
-        </li>
-        <li>
-          <span className="swatch hill" /> Raised ground: minutes the flood adds to trips from homes there. It is not
-          land height.
-        </li>
+        {playing && (
+          <li>
+            <span className="swatch hill" /> Raised ground: minutes the flood adds to trips from homes there. Each line
+            is 1 minute, each thick line 5, and it stops at {MAX_MINUTES}. It is not land height.
+          </li>
+        )}
       </ul>
     </>
   )
 }
 
+function addPin(map: Map, className: string, at: [number, number], name: string, state?: string): Pin {
+  const start: PointLike = [0, 0]
+  const marker = new Marker({ element: label(className, name, state), anchor: "bottom", offset: start })
+  return { marker: marker.setLngLat(toLngLat(...at)).addTo(map), at, shown: "" }
+}
+
+/** Keeps these pins on the hills until the returned function takes them off the map. */
+function keepPins(pins: Set<Pin>, added: Pin[]): () => void {
+  added.forEach((pin) => pins.add(pin))
+  return () =>
+    added.forEach((pin) => {
+      pins.delete(pin)
+      pin.marker.remove()
+    })
+}
+
 function label(className: string, name: string, state?: string): HTMLElement {
   const element = document.createElement("div")
   element.className = className
+  const plate = document.createElement("span")
   if (state) {
     const word = document.createElement("strong")
     word.textContent = state
-    element.append(word, " ")
+    plate.append(word, " ")
   }
-  element.append(name)
+  plate.append(name)
+  element.append(plate)
   return element
 }
 
-/** The middle point of the spot's longest flooded road. */
-function labelPoint(paths: number[][]): [number, number] {
+/** The middle of the spot's longest flooded road. */
+function middlePoint(paths: number[][]): [number, number] {
   const longest = paths.reduce((a, b) => (b.length > a.length ? b : a))
-  const middle = Math.floor(longest.length / 4) * 2
-  return toLngLat(longest[middle], longest[middle + 1])
+  const last = longest.length / 2 - 1
+  const [before, after] = [2 * Math.floor(last / 2), 2 * Math.ceil(last / 2)]
+  return [(longest[before] + longest[after]) / 2, (longest[before + 1] + longest[after + 1]) / 2]
 }

@@ -1,25 +1,59 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap } from "maplibre-gl"
-import { Camera, Matrix4, Scene, Vector3, WebGLRenderer } from "three"
-import type { City, RunData } from "../data/types"
+import { Camera, Matrix4, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer } from "three"
+import type { City, Report, RunData } from "../data/types"
 import { Blend } from "../story/blend"
-import { MERCATOR_PER_METRE, ORIGIN, ORIGIN_MERCATOR } from "./geometry"
-import { DelayGround, hillHeights } from "./hills"
+import { PLANNED_BRIDGE_SPOT, findDecks, liftAt, plannedDeck, type Deck } from "./bridges"
+import { drawnColour } from "./colour"
+import { MERCATOR_PER_METRE, ORIGIN, ORIGIN_MERCATOR, pathToScene, subdivide, toMetres, toScene } from "./geometry"
+import {
+  DelayGround,
+  GROUND_GLSL,
+  HAZE_GLSL,
+  heightAt,
+  reliefHeights,
+  reliefShape,
+  sharedUniforms,
+  type ReliefShape,
+  type SharedUniforms,
+} from "./hills"
+import { Ribbons } from "./ribbons"
+import { Beams, FloodCurtains, type Curtain } from "./solids"
 import { PALETTE } from "./style"
 import { TrafficRibbons, tripsToScene } from "./traffic"
 
 const BLEND_MS = 1500
 const EARTH_CIRCUMFERENCE_M = 40_075_016.686
+// Long straight lines need a point at least this often to follow the ground.
+const LINE_STEP_M = 80
+// Closer than this, hills keep their size on screen instead of growing around the camera.
+const RELIEF_ZOOM = 13.5
+// Sizes on screen, so the railway and its bridges stay visible at every zoom. They are far taller
+// than life when the map is zoomed out, which the map key says.
+const DECK_PX = 26
+const RAIL_PX = 9
+const DECK_THICK_PX = 5
+const CLOSED_PX = 130
+const SLOWED_PX = 20
 
 /** MapLibre draws 512-pixel tiles, so this is the ground size of one screen pixel at the origin. */
 const metresPerPixel = (zoom: number) =>
   (EARTH_CIRCUMFERENCE_M * Math.cos((ORIGIN.lat * Math.PI) / 180)) / (512 * 2 ** zoom)
 
+/** A line width in pixels that grows from `far` at zoom 11 to `near` at zoom 17. */
+const widthAt = (zoom: number, far: number, near: number) => {
+  const share = (1.5 ** (Math.min(17, Math.max(11, zoom)) - 11) - 1) / (1.5 ** 6 - 1)
+  return far + (near - far) * share
+}
+
+const ROAD_WIDTH: Record<string, number> = { motorway: 1.6, trunk: 1.6, primary: 1.3, secondary: 1.1 }
+
 /**
- * Draws the moving sample trips and the delay ground with Three.js, on MapLibre's own canvas and
- * WebGL context. Scene units are metres east, north and up from the pipeline origin.
+ * Draws the whole city in 3D with Three.js, on MapLibre's own canvas and WebGL context: ground
+ * that rises with the added delay, roads and railway on it, bridges, floods and moving traffic.
+ * Scene units are metres east, north and up from the pipeline origin.
  */
 export class SceneLayer implements CustomLayerInterface {
-  readonly id = "traffic-and-delay"
+  readonly id = "city"
   readonly type = "custom"
   readonly renderingMode = "3d"
   private map: MapLibreMap | null = null
@@ -29,43 +63,168 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly model = new Matrix4()
     .makeTranslation(ORIGIN_MERCATOR.x, ORIGIN_MERCATOR.y, 0)
     .scale(new Vector3(MERCATOR_PER_METRE, -MERCATOR_PER_METRE, MERCATOR_PER_METRE))
+  private readonly shape: ReliefShape
+  private readonly shared: SharedUniforms
+  private readonly deckHeight = { value: 0 }
+  private readonly floodGrowth = { value: 0 }
+  private readonly decks: Deck[]
+  private readonly planned: Deck
   private readonly ground: DelayGround
+  private readonly curtains: FloodCurtains
+  private readonly plannedMesh: Mesh
+  private readonly closed: Ribbons
+  private readonly slowed: Ribbons
+  private readonly parts: { mesh: Mesh; dispose(): void }[]
+  private readonly widths: { part: { setWidth(pixels: number): void }; far: number; near: number }[]
   private readonly heights: Blend
-  private ribbons: TrafficRibbons | null = null
+  private readonly rise: Blend
+  private readonly growth: Blend
+  private traffic: TrafficRibbons | null = null
   private trips: Blend | null = null
   private readonly blendMs: number
   private needsUpdate = true
 
   constructor(
-    private readonly grid: City["grid"],
+    private readonly city: City,
     private readonly reducedMotion: boolean,
   ) {
-    // With reduced motion the picture changes at once and the dashes stand still.
+    // With reduced motion the picture changes at once and the lights stand still.
     this.blendMs = reducedMotion ? 0 : BLEND_MS
-    this.ground = new DelayGround(grid, PALETTE.hill)
-    this.heights = new Blend(new Float32Array(grid.cols * grid.rows), this.blendMs)
-    this.scene.add(this.ground.mesh)
+    this.shape = reliefShape(city.grid)
+    this.shared = sharedUniforms(this.shape)
+    this.heights = new Blend(new Float32Array(this.shape.cols * this.shape.rows), this.blendMs)
+    this.rise = new Blend(new Float32Array(1), this.blendMs)
+    this.growth = new Blend(new Float32Array(1), this.blendMs)
+
+    const juhi = city.spots.find((spot) => spot.id === PLANNED_BRIDGE_SPOT)
+    if (!juhi) throw new Error(`city.json has no spot called ${PLANNED_BRIDGE_SPOT}.`)
+    this.decks = findDecks(city)
+    this.planned = plannedDeck(juhi)
+
+    const { shared } = this
+    const deck = this.deckHeight
+    const planned = shared.uPlanned
+    const onGround = (path: number[]) => ({ points: subdivide(pathToScene(path), LINE_STEP_M) })
+    this.ground = new DelayGround(this.shape, shared)
+    const river = new Ribbons(city.river.map(onGround), shared, { colour: PALETTE.river, bias: 0.006, deck }, 2)
+    const streets = new Ribbons(city.streets.map(onGround), shared, { colour: PALETTE.street, bias: 0.008, deck }, 3)
+    const roads = new Ribbons(
+      city.roads.map((road) => ({ ...onGround(road.path), width: ROAD_WIDTH[road.cls] ?? 0.8 })),
+      shared,
+      { colour: PALETTE.road, deck },
+      4,
+    )
+    this.slowed = new Ribbons([], shared, { colour: PALETTE.slowed, bias: 0.013, deck }, 5)
+    this.closed = new Ribbons([], shared, { colour: PALETTE.closed, bias: 0.014, deck }, 5)
+    const rail = new Beams(city.rail.map(onGround), shared, {
+      colour: PALETTE.rail,
+      topPx: RAIL_PX,
+      bottomPx: 0,
+      deck,
+    })
+    const bridges = new Beams(this.decks, shared, {
+      colour: PALETTE.deck,
+      topPx: 0,
+      bottomPx: -DECK_THICK_PX,
+      deck,
+    })
+    const bridgeRoads = new Ribbons(this.decks, shared, { colour: PALETTE.road, bias: 0.012, deck }, 6)
+    const plannedBridge = new Beams([this.planned], shared, {
+      colour: PALETTE.planned,
+      topPx: 0,
+      bottomPx: -DECK_THICK_PX,
+      deck,
+      rise: planned,
+    })
+    this.curtains = new FloodCurtains(shared, this.floodGrowth)
+    this.parts = [
+      new FarGround(shared),
+      this.ground,
+      river,
+      streets,
+      roads,
+      this.slowed,
+      this.closed,
+      rail,
+      bridges,
+      bridgeRoads,
+      plannedBridge,
+      this.curtains,
+    ]
+    this.widths = [
+      { part: river, far: 3, near: 60 },
+      { part: streets, far: 0.35, near: 5 },
+      { part: roads, far: 1, near: 9 },
+      { part: bridgeRoads, far: 1.6, near: 10 },
+      { part: this.slowed, far: 1.6, near: 11 },
+      { part: this.closed, far: 6, near: 26 },
+      { part: rail, far: 1.4, near: 6 },
+      { part: bridges, far: 5, near: 20 },
+      { part: plannedBridge, far: 7, near: 24 },
+    ]
+    for (const part of this.parts) this.scene.add(part.mesh)
+    this.plannedMesh = plannedBridge.mesh
   }
 
   /** Moves the picture to a run. `instant` skips the blend, for a change of storm. */
   show(run: RunData, instant = false): void {
-    const now = performance.now()
     const points = tripsToScene(run.trips)
-    if (!this.trips || !this.ribbons || this.ribbons.tripCount !== run.trips.length) {
-      if (this.ribbons) {
-        this.scene.remove(this.ribbons.mesh)
-        this.ribbons.dispose()
+    if (!this.trips || !this.traffic || this.traffic.tripCount !== run.trips.length) {
+      if (this.traffic) {
+        this.scene.remove(this.traffic.mesh)
+        this.traffic.dispose()
       }
-      this.ribbons = new TrafficRibbons(run.trips.length, PALETTE.traffic)
-      this.scene.add(this.ribbons.mesh)
+      this.traffic = new TrafficRibbons(run.trips.length, this.decks, this.planned, this.shared, this.deckHeight)
+      this.scene.add(this.traffic.mesh)
       this.trips = new Blend(points, this.blendMs)
-    } else if (instant) this.trips.jump(points)
-    else this.trips.retarget(points, now)
-    const heights = hillHeights(run.delay, this.grid)
-    if (instant) this.heights.jump(heights)
-    else this.heights.retarget(heights, now)
-    this.needsUpdate = true
-    this.map?.triggerRepaint()
+    } else this.move(this.trips, points, instant)
+    this.move(this.heights, reliefHeights(run.delay, this.city.grid), instant)
+    this.repaint()
+  }
+
+  /** Marks the reported places: a red column where a road is closed, a low orange one where it is slow. */
+  setFlooded(reports: Report[]): void {
+    const curtains: Curtain[] = []
+    const lines = { closed: [] as { points: number[] }[], slowed: [] as { points: number[] }[] }
+    for (const report of reports) {
+      const spot = this.city.spots.find((s) => s.id === report.spotId)
+      if (!spot) continue
+      const state = report.closed ? "closed" : "slowed"
+      curtains.push({
+        outline: subdivide(pathToScene(spot.outline), LINE_STEP_M),
+        tallPx: report.closed ? CLOSED_PX : SLOWED_PX,
+        colour: PALETTE[state],
+      })
+      lines[state].push(...spot.lines.map((path) => ({ points: subdivide(pathToScene(path), LINE_STEP_M) })))
+    }
+    this.curtains.setCurtains(curtains)
+    this.closed.setLines(lines.closed)
+    this.slowed.setLines(lines.slowed)
+    this.move(this.growth, Float32Array.of(curtains.length > 0 ? 1 : 0), curtains.length === 0)
+    this.repaint()
+  }
+
+  /** Raises or lowers the bridge planned at Juhi Khalwa. */
+  setPlannedBridge(open: boolean): void {
+    this.move(this.rise, Float32Array.of(open ? 1 : 0), false)
+    this.repaint()
+  }
+
+  /** How many pixels a point on the drawn ground, or on a bridge there, sits from its place on the flat map. */
+  offsetOnScreen(east: number, north: number): [number, number] {
+    if (!this.map) return [0, 0]
+    const [x, y] = toScene(east, north)
+    const lift = Math.max(liftAt(this.decks, x, y), liftAt([this.planned], x, y) * this.shared.uPlanned.value)
+    const height =
+      heightAt(this.heights.at(performance.now()), this.shape, x, y) * this.shared.uRelief.value +
+      lift * this.deckHeight.value
+    const { clientWidth, clientHeight } = this.map.getCanvas()
+    const at = (z: number) => {
+      const clip = new Vector4(x, y, z, 1).applyMatrix4(this.camera.projectionMatrix)
+      return [(clip.x / clip.w) * 0.5 * clientWidth, (-clip.y / clip.w) * 0.5 * clientHeight]
+    }
+    const [flat, raised] = [at(0), at(height)]
+    return [raised[0] - flat[0], raised[1] - flat[1]]
   }
 
   onAdd(map: MapLibreMap, gl: WebGL2RenderingContext): void {
@@ -75,8 +234,8 @@ export class SceneLayer implements CustomLayerInterface {
   }
 
   onRemove(): void {
-    this.ground.dispose()
-    this.ribbons?.dispose()
+    for (const part of this.parts) part.dispose()
+    this.traffic?.dispose()
     this.renderer?.dispose()
     this.renderer = null
     this.map = null
@@ -85,17 +244,66 @@ export class SceneLayer implements CustomLayerInterface {
   render(_gl: WebGL2RenderingContext, options: CustomRenderMethodInput): void {
     if (!this.map || !this.renderer) return
     const now = performance.now()
-    const blending = !this.heights.done(now) || (this.trips !== null && !this.trips.done(now))
+    const blends = [this.heights, this.rise, this.growth, ...(this.trips ? [this.trips] : [])]
+    const blending = blends.some((blend) => !blend.done(now))
     if (this.needsUpdate) {
       this.ground.setHeights(this.heights.at(now))
-      if (this.trips && this.ribbons) this.ribbons.setPoints(this.trips.at(now))
+      this.shared.uPlanned.value = this.rise.at(now)[0]
+      this.plannedMesh.visible = this.shared.uPlanned.value > 0
+      this.floodGrowth.value = this.growth.at(now)[0]
+      if (this.trips && this.traffic) this.traffic.setPoints(this.trips.at(now))
       // One more update after the blend ends, so the final values are drawn exactly.
       this.needsUpdate = blending
     }
-    this.ribbons?.setStyle(metresPerPixel(this.map.getZoom()), this.reducedMotion ? 0 : now / 1000)
+    this.traffic?.setTime(this.reducedMotion ? 0 : now / 1000)
     this.camera.projectionMatrix.fromArray(options.defaultProjectionData.mainMatrix).multiply(this.model)
+
+    const zoom = this.map.getZoom()
+    const pixel = metresPerPixel(zoom)
+    this.shared.uPixel.value = pixel
+    this.shared.uRelief.value = Math.min(1, pixel / metresPerPixel(RELIEF_ZOOM))
+    this.deckHeight.value = DECK_PX * pixel
+    const centre = this.map.getCenter()
+    const [x, y] = toScene(...toMetres(centre.lng, centre.lat))
+    this.shared.uCentreW.value = new Vector4(x, y, 0, 1).applyMatrix4(this.camera.projectionMatrix).w
+    for (const { part, far, near } of this.widths) part.setWidth(widthAt(zoom, far, near))
+
     this.renderer.resetState()
+    this.renderer.clearDepth()
     this.renderer.render(this.scene, this.camera)
     if (blending || !this.reducedMotion) this.map.triggerRepaint()
+  }
+
+  private move(blend: Blend, values: Float32Array, instant: boolean): void {
+    if (instant) blend.jump(values)
+    else blend.retarget(values, performance.now())
+  }
+
+  private repaint(): void {
+    this.needsUpdate = true
+    this.map?.triggerRepaint()
+  }
+}
+
+/** Flat ground far beyond the study area, so the city does not end in empty space. */
+class FarGround {
+  readonly mesh: Mesh
+  private readonly geometry = new PlaneGeometry(90_000, 90_000, 60, 60)
+  private readonly material: ShaderMaterial
+
+  constructor(shared: SharedUniforms) {
+    this.material = new ShaderMaterial({
+      uniforms: { ...shared, uGround: { value: drawnColour(PALETTE.ground) } },
+      vertexShader: `${GROUND_GLSL} void main() { gl_Position = place(vec3(position.xy, 0.0), -0.02); }`,
+      fragmentShader: `${HAZE_GLSL} uniform vec3 uGround; void main() { gl_FragColor = vec4(hazed(uGround), 1.0); }`,
+    })
+    this.mesh = new Mesh(this.geometry, this.material)
+    this.mesh.frustumCulled = false
+    this.mesh.renderOrder = -1
+  }
+
+  dispose(): void {
+    this.geometry.dispose()
+    this.material.dispose()
   }
 }

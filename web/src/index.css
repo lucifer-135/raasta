@@ -3,7 +3,7 @@
   --sign: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Nirmala UI", "Kohinoor Devanagari",
     "Noto Sans Devanagari", Mangal, system-ui, sans-serif;
   color: var(--ink);
-  background: var(--silt);
+  background: var(--frame);
   font: 15px/1.45 var(--sign);
   font-variant-numeric: tabular-nums;
 }
@@ -26,7 +26,10 @@ body {
   grid-template-columns: minmax(0, 1fr) 23rem;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "bar bar" "stage panel";
+  column-gap: 12px;
   height: 100dvh;
+  padding-bottom: 12px;
+  background: var(--frame);
 }
 
 .bar {
@@ -35,8 +38,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.5rem;
-  padding: 0.55rem 1rem;
-  background: var(--ink);
+  padding: 0.6rem 1rem;
   color: var(--paper);
 }
 
@@ -101,6 +103,9 @@ button {
   grid-area: stage;
   position: relative;
   min-height: 0;
+  overflow: hidden;
+  border-radius: 0 12px 12px 0;
+  color: var(--paper);
 }
 
 .map {
@@ -117,8 +122,9 @@ button {
 .panel {
   grid-area: panel;
   overflow-y: auto;
+  margin-right: 12px;
   padding: 1.25rem 1.25rem 2rem;
-  border-left: 1px solid var(--casing);
+  border-radius: 12px;
   background: var(--paper);
 }
 
@@ -150,7 +156,7 @@ button {
   gap: 0.5rem;
   align-items: baseline;
   padding: 0.45rem 0;
-  border-top: 1px solid var(--street);
+  border-top: 1px solid var(--rule);
 }
 
 .state {
@@ -159,7 +165,7 @@ button {
 }
 
 [data-state="closed"] .state {
-  color: var(--closed);
+  color: var(--closedText);
 }
 
 [data-state="slowed"] .state {
@@ -190,30 +196,51 @@ button {
 /* Labels on the map are HTML markers. They must not catch the drag that pans the map. */
 .spot-label,
 .bridge-label {
-  pointer-events: none;
-  font: 600 12px/1.15 var(--sign);
+  --post: 30px;
+  --plate: var(--paper);
+  padding-bottom: var(--post);
+  color: var(--ink);
+  font: 600 13px/1.2 var(--sign);
   font-stretch: 87.5%;
   white-space: nowrap;
+  pointer-events: none;
 }
 
-.spot-label {
-  padding: 2px 6px 2px 5px;
-  border-left: 4px solid var(--slowed);
-  background: var(--paper);
-  color: var(--ink);
+.spot-label span,
+.bridge-label span {
+  display: block;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: var(--plate);
 }
 
-.spot-label strong {
-  color: var(--slowedText);
+/* The post under a label shows which point it belongs to when the ground is raised. */
+.spot-label::after,
+.bridge-label::after {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: var(--post);
+  background: var(--plate);
+  content: "";
 }
 
 .spot-label.closed {
-  border-left-color: var(--closed);
-  font-size: 13px;
+  --post: 104px;
+  --plate: var(--closedText);
+  color: var(--paper);
+  font-size: 15px;
 }
 
-.spot-label.closed strong {
-  color: var(--closed);
+.bridge-label.planned {
+  --post: 56px;
+  --plate: var(--planned);
+  font-size: 15px;
+}
+
+.spot-label.slowed strong {
+  color: var(--slowedText);
 }
 
 .spot-label.slowed {
@@ -224,13 +251,6 @@ button {
   display: block;
 }
 
-.bridge-label {
-  padding: 1px 5px;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-}
-
 @media (max-width: 760px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
@@ -239,8 +259,12 @@ button {
     height: auto;
   }
 
+  .stage {
+    border-radius: 0;
+  }
+
   .panel {
-    border-left: 0;
+    margin: 12px 12px 0;
   }
 
   .notice {
@@ -253,9 +277,21 @@ button {
   min-height: 2rem;
   margin-top: 0.35rem;
   padding: 0.15rem 0.55rem;
-  border: 1.5px solid var(--ink);
+  border: 0;
+  background: var(--action);
+  color: var(--paper);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+/* Only the closed road gets a full button. Twenty more would bury the list. */
+[data-state="slowed"] .fix {
+  min-height: 1.5rem;
+  margin-top: 0;
+  padding: 0;
+  background: none;
+  color: var(--action);
+  text-decoration: underline;
 }
 
 [data-state="fixed"] .state {
@@ -269,9 +305,9 @@ button {
   max-width: 17rem;
   margin: 0;
   padding: 0.5rem 0.65rem;
-  border: 1px solid var(--casing);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--frame) 88%, transparent);
+  color: var(--paper);
   font-size: 0.8rem;
   line-height: 1.3;
   list-style: none;
@@ -302,12 +338,28 @@ button {
   background: var(--slowed);
 }
 
+.swatch.planned {
+  height: 6px;
+  background: var(--planned);
+}
+
 .swatch.traffic {
-  background: repeating-linear-gradient(90deg, var(--traffic) 0 7px, transparent 7px 11px);
+  background: repeating-linear-gradient(90deg, transparent 0, var(--traffic) 10px, transparent 10px 13px);
+}
+
+.swatch.rail {
+  height: 6px;
+  border-bottom: 3px solid color-mix(in srgb, var(--rail) 45%, black);
+  background: var(--rail);
 }
 
 .swatch.hill {
-  height: 12px;
-  background: color-mix(in srgb, var(--hill) 60%, transparent);
+  height: 14px;
+  background: linear-gradient(0deg, var(--delayLow), var(--delayHigh));
   clip-path: polygon(0 100%, 45% 0, 100% 100%);
+}
+
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--frame) 80%, transparent);
+  color: var(--paper);
 }

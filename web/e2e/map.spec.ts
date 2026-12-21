@@ -9,6 +9,22 @@ test("Play marks Juhi Khalwa closed on the map", async ({ page }) => {
   await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/storm/none")
 })
 
+test("the 3D scene draws without a graphics error", async ({ page }) => {
+  // A shader that fails to compile only leaves its part of the city undrawn and logs an error.
+  const errors: string[] = []
+  page.on("console", (message) => message.type() === "error" && errors.push(message.text()))
+  page.on("pageerror", (error) => errors.push(error.message))
+  await page.goto("/")
+  await page.getByRole("button", { name: "Play the storm" }).click()
+  await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/storm/none")
+  await page.getByRole("button", { name: "Open the planned bridge" }).click()
+  const bridge = page.locator(".maplibregl-marker", { hasText: "Planned bridge" })
+  await expect(bridge).toBeVisible()
+  await page.getByRole("button", { name: "Undo the fix" }).click()
+  await expect(bridge).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test("without WebGL 2 the storm picker still works", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext

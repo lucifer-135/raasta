@@ -1,137 +1,170 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMaterial } from "three"
-import { toScene } from "./geometry"
+import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, ShaderMaterial, type IUniform } from "three"
+import { liftAt, type Deck } from "./bridges"
+import { drawnColour } from "./colour"
+import { pathToScene } from "./geometry"
+import { GROUND_GLSL, HAZE_GLSL, type SharedUniforms } from "./hills"
+import { PALETTE } from "./style"
 
 export const POINTS_PER_TRIP = 32
+// The export puts its points at the bends, so a straight stretch has none. The drawn line needs
+// them everywhere, or it would cut through hills and miss the rise and fall of a bridge.
+export const DRAWN_POINTS = 200
 // Screen sizes, turned into metres for the current zoom each frame.
-const HALF_WIDTH_PX = 1.6
-const DASH_PX = 16
-const SPEED_PX_PER_S = 40
+const HALF_WIDTH_PX = 1.7
+const GAP_PX = 46
+const SPEED_PX_PER_S = 42
 
-/** Every trip's points in scene metres, as one flat list ready to blend. */
+/** Every trip as DRAWN_POINTS evenly spaced points in scene metres, one flat list ready to blend. */
 export function tripsToScene(trips: number[][]): Float32Array {
-  const points = new Float32Array(trips.length * POINTS_PER_TRIP * 2)
+  const points = new Float32Array(trips.length * DRAWN_POINTS * 2)
   trips.forEach((trip, t) => {
     if (trip.length !== POINTS_PER_TRIP * 2) {
       throw new Error(`Trip ${t} has ${trip.length / 2} points; the export always writes ${POINTS_PER_TRIP}.`)
     }
-    for (let p = 0; p < POINTS_PER_TRIP; p++) {
-      const [x, y] = toScene(trip[2 * p], trip[2 * p + 1])
-      points[(t * POINTS_PER_TRIP + p) * 2] = x
-      points[(t * POINTS_PER_TRIP + p) * 2 + 1] = y
-    }
+    points.set(evenPoints(pathToScene(trip)), t * DRAWN_POINTS * 2)
   })
   return points
 }
 
+function evenPoints(path: number[]): number[] {
+  const along = [0]
+  for (let i = 2; i < path.length; i += 2)
+    along.push(along[along.length - 1] + Math.hypot(path[i] - path[i - 2], path[i + 1] - path[i - 1]))
+  const total = along[along.length - 1]
+  const points: number[] = []
+  let gap = 0
+  for (let p = 0; p < DRAWN_POINTS; p++) {
+    const wanted = (total * p) / (DRAWN_POINTS - 1)
+    while (gap < along.length - 2 && along[gap + 1] < wanted) gap++
+    const share = (wanted - along[gap]) / (along[gap + 1] - along[gap] || 1) // a cut-off home never moves
+    const i = 2 * gap
+    points.push(path[i] + (path[i + 2] - path[i]) * share, path[i + 1] + (path[i + 3] - path[i + 1]) * share)
+  }
+  return points
+}
+
 const vertexShader = /* glsl */ `
+  ${GROUND_GLSL}
   attribute vec2 aNormal;
-  attribute float aSide;
-  attribute float aAlong;
-  uniform float uHalfWidth;
+  attribute vec2 aSide; // side, and where this trip's lights start
+  attribute vec3 aTrip; // metres along the trip, lift on today's bridges, lift on the planned one
+  uniform float uDeck;
+  uniform float uPlanned;
+  varying float vSide;
   varying float vAlong;
   void main() {
-    vAlong = aAlong;
-    vec3 p = position + vec3(aNormal * aSide * uHalfWidth, 0.0);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    float halfWidth = ${HALF_WIDTH_PX.toFixed(1)} + 0.7;
+    vSide = aSide.x * halfWidth;
+    vAlong = aTrip.x / (${GAP_PX.toFixed(1)} * uPixel) + aSide.y;
+    vec2 at = position.xy + aNormal * aSide.x * halfWidth * uPixel;
+    float lift = max(aTrip.y, aTrip.z * uPlanned) * uDeck;
+    gl_Position = place(vec3(at, groundHeight(position.xy) + lift), 0.016);
   }
 `
 
-// Dashes move towards the destination: the visible part of each period moves to larger distances.
+// Each light has a bright head and a fading tail behind it, so the direction of travel can be
+// read even when nothing moves. The faint line between lights keeps the whole route visible.
 const fragmentShader = /* glsl */ `
+  ${HAZE_GLSL}
   uniform vec3 uColour;
-  uniform float uDash;
   uniform float uTravelled;
+  varying float vSide;
   varying float vAlong;
   void main() {
-    if (fract((vAlong - uTravelled) / uDash) > 0.6) discard;
-    gl_FragColor = vec4(uColour, 0.92);
+    float behind = fract(vAlong - uTravelled);
+    float light = behind < 0.62 ? pow(behind / 0.62, 1.8) : 0.0;
+    float edge = 1.0 - smoothstep(${(HALF_WIDTH_PX - 0.6).toFixed(1)}, ${(HALF_WIDTH_PX + 0.7).toFixed(1)}, abs(vSide));
+    vec3 colour = mix(uColour, vec3(1.0), smoothstep(0.7, 1.0, light) * 0.6);
+    gl_FragColor = vec4(colour, edge * (0.16 + 0.84 * light) * (1.0 - 0.6 * vHaze));
   }
 `
 
-/** The sample trips, drawn as flat ribbons with moving dashes. */
+/** Trips drawn as streams of lights that follow the ground and climb the bridges. */
 export class TrafficRibbons {
   readonly mesh: Mesh
   private readonly geometry = new BufferGeometry()
   private readonly material: ShaderMaterial
   private readonly position: BufferAttribute
   private readonly normal: BufferAttribute
-  private readonly along: BufferAttribute
+  private readonly trip: BufferAttribute
 
   constructor(
     readonly tripCount: number,
-    colour: string,
+    private readonly decks: Deck[],
+    private readonly planned: Deck,
+    shared: SharedUniforms,
+    deck: IUniform,
   ) {
-    const vertices = tripCount * POINTS_PER_TRIP * 2
-    this.position = new BufferAttribute(new Float32Array(vertices * 3), 3)
-    this.normal = new BufferAttribute(new Float32Array(vertices * 2), 2)
-    this.along = new BufferAttribute(new Float32Array(vertices), 1)
-    const side = new Float32Array(vertices).map((_, i) => (i % 2 === 0 ? -1 : 1))
+    const vertices = tripCount * DRAWN_POINTS * 2
+    this.position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage)
+    this.normal = new BufferAttribute(new Float32Array(vertices * 2), 2).setUsage(DynamicDrawUsage)
+    this.trip = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage)
+    const side = new Float32Array(vertices * 2)
     const index: number[] = []
     for (let t = 0; t < tripCount; t++) {
-      for (let p = 0; p < POINTS_PER_TRIP - 1; p++) {
-        const a = (t * POINTS_PER_TRIP + p) * 2
-        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+      // Spread the starting points, or the lights of all trips on one road would blink together.
+      const start = (t * 0.618034) % 1
+      for (let p = 0; p < DRAWN_POINTS; p++) {
+        const v = (t * DRAWN_POINTS + p) * 2
+        side.set([-1, start, 1, start], 2 * v)
+        if (p < DRAWN_POINTS - 1) index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
       }
     }
     this.geometry.setAttribute("position", this.position)
     this.geometry.setAttribute("aNormal", this.normal)
-    this.geometry.setAttribute("aSide", new BufferAttribute(side, 1))
-    this.geometry.setAttribute("aAlong", this.along)
+    this.geometry.setAttribute("aSide", new BufferAttribute(side, 2))
+    this.geometry.setAttribute("aTrip", this.trip)
     this.geometry.setIndex(index)
     this.material = new ShaderMaterial({
-      uniforms: {
-        uColour: { value: new Color(colour) },
-        uHalfWidth: { value: 10 },
-        uDash: { value: 100 },
-        uTravelled: { value: 0 },
-      },
+      uniforms: { ...shared, uColour: { value: drawnColour(PALETTE.traffic) }, uTravelled: { value: 0 }, uDeck: deck },
       vertexShader,
       fragmentShader,
       transparent: true,
-      depthTest: false,
       depthWrite: false,
       side: DoubleSide,
     })
     this.mesh = new Mesh(this.geometry, this.material)
-    this.mesh.frustumCulled = false // the camera is MapLibre's matrix, which three cannot cull against
-    this.mesh.renderOrder = 2
+    this.mesh.frustumCulled = false
+    this.mesh.renderOrder = 7
   }
 
-  /** Places the ribbons along the given centre lines (scene metres, POINTS_PER_TRIP per trip). */
+  /** Places the trips along the given centre lines (scene metres, DRAWN_POINTS per trip). */
   setPoints(points: Float32Array): void {
     const position = this.position.array as Float32Array
     const normal = this.normal.array as Float32Array
-    const along = this.along.array as Float32Array
+    const trip = this.trip.array as Float32Array
     for (let t = 0; t < this.tripCount; t++) {
+      const line = points.subarray(t * DRAWN_POINTS * 2, (t + 1) * DRAWN_POINTS * 2)
       let distance = 0
-      for (let p = 0; p < POINTS_PER_TRIP; p++) {
-        const i = t * POINTS_PER_TRIP + p
-        const prev = p === 0 ? i : i - 1
-        const next = p === POINTS_PER_TRIP - 1 ? i : i + 1
-        if (p > 0) distance += Math.hypot(points[2 * i] - points[2 * prev], points[2 * i + 1] - points[2 * prev + 1])
-        const dx = points[2 * next] - points[2 * prev]
-        const dy = points[2 * next + 1] - points[2 * prev + 1]
+      for (let p = 0; p < DRAWN_POINTS; p++) {
+        const prev = Math.max(0, p - 1)
+        const next = Math.min(DRAWN_POINTS - 1, p + 1)
+        const [x, y] = [line[2 * p], line[2 * p + 1]]
+        if (p > 0) distance += Math.hypot(x - line[2 * prev], y - line[2 * prev + 1])
+        const dx = line[2 * next] - line[2 * prev]
+        const dy = line[2 * next + 1] - line[2 * prev + 1]
         const length = Math.hypot(dx, dy) || 1 // a cut-off home has a trip of length 0
-        for (const v of [2 * i, 2 * i + 1]) {
-          position[3 * v] = points[2 * i]
-          position[3 * v + 1] = points[2 * i + 1]
-          position[3 * v + 2] = 0
+        const lift = liftAt(this.decks, x, y)
+        const planned = liftAt([this.planned], x, y)
+        for (let v = (t * DRAWN_POINTS + p) * 2, end = v + 2; v < end; v++) {
+          position[3 * v] = x
+          position[3 * v + 1] = y
           normal[2 * v] = -dy / length
           normal[2 * v + 1] = dx / length
-          along[v] = distance
+          trip[3 * v] = distance
+          trip[3 * v + 1] = lift
+          trip[3 * v + 2] = planned
         }
       }
     }
     this.position.needsUpdate = true
     this.normal.needsUpdate = true
-    this.along.needsUpdate = true
+    this.trip.needsUpdate = true
   }
 
-  /** Keeps ribbons a fixed width on screen and moves the dashes at a fixed screen speed. */
-  setStyle(metresPerPixel: number, seconds: number): void {
-    this.material.uniforms.uHalfWidth.value = HALF_WIDTH_PX * metresPerPixel
-    this.material.uniforms.uDash.value = DASH_PX * metresPerPixel
-    this.material.uniforms.uTravelled.value = seconds * SPEED_PX_PER_S * metresPerPixel
+  /** Moves the lights at a fixed speed on screen. */
+  setTime(seconds: number): void {
+    this.material.uniforms.uTravelled.value = (seconds * SPEED_PX_PER_S) / GAP_PX
   }
 
   dispose(): void {

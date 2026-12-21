@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useReducer, useState, type Dispatch } from "react"
 import { loadCity, loadRuns } from "./data/load"
 import type { City, Storm, StormRuns } from "./data/types"
+import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
 import { MapView } from "./map/MapView"
 import { JUHI_ONLY, scenarios } from "./story/scenarios"
 import { currentRun, initialStory, storyReducer, type Story, type StoryAction } from "./story/story"
 
-const JUHI = "juhi-khalwa"
 const hasWebGL2 = () => document.createElement("canvas").getContext("webgl2") !== null
 
 export default function App() {
@@ -52,7 +52,16 @@ export default function App() {
       </p>
     )
   else if (city)
-    stage = <MapView city={city} flooded={flooded} run={run} runKey={runKey} tilted={story.phase === "storm"} />
+    stage = (
+      <MapView
+        city={city}
+        flooded={flooded}
+        run={run}
+        runKey={runKey}
+        playing={story.phase === "storm"}
+        plannedBridge={story.fixedSpotId === PLANNED_BRIDGE_SPOT}
+      />
+    )
   else stage = <p className="message">Loading the roads of Kanpur…</p>
 
   return (
@@ -153,7 +162,7 @@ function StormPanel({ city, storm, story, runs, dispatch }: PanelProps) {
                     className="fix"
                     onClick={() => dispatch(fixed ? { type: "undoFix" } : { type: "fix", spotId: spot.id })}
                   >
-                    {fixed ? "Undo the fix" : spot.id === JUHI ? "Open the planned bridge" : "Fix this spot"}
+                    {fixed ? "Undo the fix" : spot.id === PLANNED_BRIDGE_SPOT ? "Open the planned bridge" : "Fix this spot"}
                   </button>
                 )}
               </span>

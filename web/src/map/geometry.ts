@@ -8,10 +8,9 @@ export function toLngLat(east: number, north: number): [number, number] {
   return [ORIGIN.lng + east / METRES_PER_DEGREE_LNG, ORIGIN.lat + north / METRES_PER_DEGREE_LAT]
 }
 
-export function flatToLngLats(path: number[]): [number, number][] {
-  const points: [number, number][] = []
-  for (let i = 0; i < path.length; i += 2) points.push(toLngLat(path[i], path[i + 1]))
-  return points
+/** The inverse of toLngLat. */
+export function toMetres(lng: number, lat: number): [number, number] {
+  return [(lng - ORIGIN.lng) * METRES_PER_DEGREE_LNG, (lat - ORIGIN.lat) * METRES_PER_DEGREE_LAT]
 }
 
 const mercatorX = (lng: number) => (180 + lng) / 360
@@ -35,4 +34,22 @@ export function toScene(east: number, north: number): [number, number] {
     (mercatorX(lng) - ORIGIN_MERCATOR.x) / MERCATOR_PER_METRE,
     -(mercatorY(lat) - ORIGIN_MERCATOR.y) / MERCATOR_PER_METRE,
   ]
+}
+
+/** A flat list of pipeline metres as a flat list of scene metres. */
+export function pathToScene(path: number[]): number[] {
+  const points: number[] = []
+  for (let i = 0; i < path.length; i += 2) points.push(...toScene(path[i], path[i + 1]))
+  return points
+}
+
+/** Adds evenly spaced points so that no gap is longer than the step, for lines laid over hills. */
+export function subdivide(path: number[], step: number): number[] {
+  const points = path.slice(0, 2)
+  for (let i = 2; i < path.length; i += 2) {
+    const [x0, y0, x1, y1] = path.slice(i - 2, i + 2)
+    const pieces = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step))
+    for (let k = 1; k <= pieces; k++) points.push(x0 + ((x1 - x0) * k) / pieces, y0 + ((y1 - y0) * k) / pieces)
+  }
+  return points
 }
