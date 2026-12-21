@@ -12,8 +12,9 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from raasta.checks import SEED, City, carriageway_share
+from raasta.checks import PEOPLE_RASTER, SEED, City, carriageway_share
 from raasta.network import ROAD_CLASSES, Network, to_xy
+from raasta.population import beside_roads, home_lights
 from raasta.scenarios import JUHI_ONLY, NORMAL, Job, run_many, storm_state
 from raasta.trips import SETTINGS, RoadState, RunResult, shortest_paths
 
@@ -23,6 +24,7 @@ TRIP_POINTS = 32
 TRIPS_PER_DESTINATION = 3
 DESTINATION_ATTEMPTS = 400
 CELL_M = 250
+PEOPLE_PER_LIGHT = 100
 SOUTH_WEST, NORTH_EAST = (26.38, 80.22), (26.54, 80.42)
 MAIN_ROADS = ROAD_CLASSES.index("tertiary")
 ROUTE_SETTING = SETTINGS[0]  # best_fit draws the sample trips
@@ -275,6 +277,10 @@ def _city_json(city: City, layout: Layout) -> dict:
         # Yard, siding and spur tracks bunch into a dark mass on the map and carry no through traffic.
         "rail": _lines(raw / "rail.json", lambda tags: tags.get("railway") == "rail" and "service" not in tags),
         "river": _lines(raw / "river.json", lambda tags: "waterway" in tags),
+        "homes": {
+            "peoplePerLight": PEOPLE_PER_LIGHT,
+            "at": _flat(beside_roads(home_lights(city.data_dir / PEOPLE_RASTER, PEOPLE_PER_LIGHT), net)),
+        },
         "grid": {"west": layout.west, "south": layout.south, "cellM": CELL_M, "cols": layout.cols, "rows": layout.rows},
         "bridges": [
             {

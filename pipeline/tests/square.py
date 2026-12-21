@@ -5,6 +5,10 @@ The square is far from the city centre, so the central speed limit does not appl
 """
 
 import numpy as np
+import rasterio
+from rasterio.transform import from_origin
+
+from raasta.network import to_lat_lon
 
 CORNERS = {
     "A": (-5000, 0),
@@ -51,3 +55,14 @@ def track(*points):
     places = [osm_node(0, east, north) for east, north in points]
     geometry = [{"lat": p["lat"], "lon": p["lon"]} for p in places]
     return {"type": "way", "tags": {"railway": "rail"}, "geometry": geometry}
+
+
+def write_people(path, people, west, north):
+    """A small population raster with cells of 100 m, its north-west corner in metres from the origin."""
+    top, left = to_lat_lon(west, north)
+    bottom, right = to_lat_lon(west + 100, north - 100)
+    values = np.array(people, dtype="float32")
+    shape = {"height": values.shape[0], "width": values.shape[1], "count": 1, "dtype": "float32", "nodata": -99999}
+    transform = from_origin(left, top, right - left, top - bottom)
+    with rasterio.open(path, "w", driver="GTiff", crs="EPSG:4326", transform=transform, **shape) as file:
+        file.write(values, 1)

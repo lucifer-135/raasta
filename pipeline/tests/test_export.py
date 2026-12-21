@@ -6,7 +6,7 @@ import pytest
 from raasta.checks import load_city
 from raasta.export import TRIP_POINTS, _shape_points, bridge_agreed, export_all, make_layout, run_data
 from raasta.trips import SETTINGS, road_state, simulate
-from square import edge, node, square_osm, track
+from square import edge, node, square_osm, track, write_people
 from test_places import box, spot, write_places
 
 ON_A_TRUNK_ROAD = box(-4600, -50, -4400, 50)
@@ -32,6 +32,7 @@ def city(tmp_path):
     files = {"roads.json": roads, "rail.json": rail, "river.json": {"elements": []}}
     for name, content in files.items():
         (raw / name).write_text(json.dumps(content), encoding="utf-8")
+    write_people(raw / "ind_ppp_2020_constrained.tif", [[600]], west=-5000, north=100)
     return load_city(tmp_path)
 
 
@@ -134,3 +135,10 @@ def test_a_short_trip_still_has_every_point():
     assert len(drawn) == TRIP_POINTS
     assert (np.diff(drawn[:, 0]) > 0).all()
     assert (_shape_points(np.array([[5, 7]])) == [5, 7]).all()
+
+
+def test_the_city_carries_a_light_for_every_100_people(exported):
+    city = exported[0]
+    assert city["homes"]["peoplePerLight"] == 100
+    assert len(city["homes"]["at"]) == 6 * 2
+    assert all(isinstance(metres, int) for metres in city["homes"]["at"])

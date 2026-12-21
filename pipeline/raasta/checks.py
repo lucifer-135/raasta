@@ -24,6 +24,7 @@ from raasta.trips import SETTINGS, RoadState, Setting, shortest_paths
 
 SEED, SAMPLES = 20261222, 180
 STORM = "2025-09-08"
+PEOPLE_RASTER = Path("raw") / "ind_ppp_2020_constrained.tif"
 HOMES = "worldpop"  # scored 0.429 on unseen junctions, against 0.414 for road length
 
 GATE_BRIDGES = ("naya", "govindnagar")
@@ -70,7 +71,7 @@ def load_city(data_dir: Path) -> City:
 
 def homes_from(city: City, source: str) -> NDArray[np.float64]:
     if source == "worldpop":
-        return people_per_node(city.net, city.data_dir / "raw" / "ind_ppp_2020_constrained.tif")
+        return people_per_node(city.net, city.data_dir / PEOPLE_RASTER)
     return city.net.residential_m
 
 
