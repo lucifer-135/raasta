@@ -19,7 +19,9 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [added, setAdded] = useState<AddedReport[]>([])
   const [location, setLocation] = useState<ReportLocation>({ kind: "none" })
-  const canDrawMap = useMemo(hasWebGL2, [])
+  // A driver reset takes the graphics context away for good, so the map is then built again.
+  const [mapBuild, rebuildMap] = useReducer((build: number) => build + 1, 0)
+  const canDrawMap = useMemo(hasWebGL2, [mapBuild])
   const reporting = story.view === "report"
   const draftAt = useMemo(() => (city && reporting ? locationPoint(city, location) : null), [city, reporting, location])
   const placeReport = useCallback((at: [number, number]) => setLocation({ kind: "map", at }), [])
@@ -66,6 +68,7 @@ export default function App() {
   else if (city)
     stage = (
       <MapView
+        key={mapBuild}
         city={city}
         flooded={flooded}
         run={run}
@@ -75,6 +78,7 @@ export default function App() {
         reports={added}
         draftAt={draftAt}
         onPick={reporting && location.kind === "map" ? placeReport : null}
+        onLost={rebuildMap}
       />
     )
   else stage = <p className="message">Loading the roads of Kanpur…</p>

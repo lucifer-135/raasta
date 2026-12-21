@@ -69,3 +69,23 @@ test("with no reading service, the saved examples still work", async ({ page }) 
   await expect(page.getByRole("status")).toContainText("This is the saved answer for this example.")
   await expect(page.getByLabel("Water depth in cm")).toHaveValue("76")
 })
+
+test("the map comes back with its pins after the graphics context is lost", async ({ page }) => {
+  await answerWith(page, { place: "जूही खलवा पुल", date: null, depthCm: 61 })
+  await openBox(page)
+  await read(page, "जूही खलवा पुल में दो फीट पानी भरा है।")
+  await page.getByRole("button", { name: "Add to your list" }).click()
+  await page.getByRole("button", { name: "Play the storm" }).click()
+  await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/storm/none")
+  const canvas = page.locator(".map canvas")
+  // What the browser does by itself when the graphics driver resets.
+  await canvas.evaluate((element: HTMLCanvasElement) =>
+    element.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext(),
+  )
+  await expect
+    .poll(() => canvas.evaluate((element: HTMLCanvasElement) => element.getContext("webgl2")!.isContextLost()))
+    .toBe(false)
+  await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/storm/none")
+  await expect(pin(page, "Reported जूही खलवा पुल")).toBeVisible()
+  await expect(pin(page, "Closed Juhi Khalwa")).toBeVisible()
+})

@@ -33,6 +33,8 @@ type Props = {
   draftAt: [number, number] | null
   /** Set while a click on the map should place a report. */
   onPick: ((at: [number, number]) => void) | null
+  /** The browser took the graphics context away, and this map cannot draw again. */
+  onLost: () => void
 }
 /** A label and the place it belongs to, in pipeline metres. */
 type Pin = { marker: Marker; at: [number, number]; shown: string }
@@ -41,7 +43,7 @@ type Pin = { marker: Marker; at: [number, number]; shown: string }
  * Holds the map: MapLibre moves the camera and carries the labels, SceneLayer draws the city.
  * Labels are HTML, so no font service is needed. `data-run` names the run on screen.
  */
-export function MapView({ city, flooded, run, runKey, playing, plannedBridge, reports, draftAt, onPick }: Props) {
+export function MapView({ city, flooded, run, runKey, playing, plannedBridge, reports, draftAt, onPick, onLost }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState<{ map: Map; layer: SceneLayer } | null>(null)
   const shownStorm = useRef<string | null>(null)
@@ -70,6 +72,7 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge, re
     const showSlowedLabels = () =>
       container.current?.classList.toggle("zoomed-in", created.getZoom() >= SLOWED_LABEL_ZOOM)
     created.on("zoom", showSlowedLabels)
+    created.on("webglcontextlost", onLost)
     created.on("load", () => {
       const layer = new SceneLayer(city, prefersReducedMotion())
       created.addLayer(layer)
@@ -93,7 +96,7 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge, re
       pins.current.clear()
       created.remove()
     }
-  }, [city])
+  }, [city, onLost])
 
   useEffect(() => {
     if (!ready || !run) return
