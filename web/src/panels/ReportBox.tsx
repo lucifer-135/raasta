@@ -181,7 +181,8 @@ function LocationField({ city, canPick, location, onLocation }: Pick<Props, "cit
       </select>
       {location.kind === "map" && (
         <p className="hint">
-          {location.at ? "Click again to move the pin." : "Click the map where the water is, or choose a place above."}
+          {location.at ? "Click again to move the pin." : "Click the map where the water is, or choose a place above."}{" "}
+          From the keyboard, move the map with the arrow keys and press Enter to put the pin in its middle.
         </p>
       )}
     </>

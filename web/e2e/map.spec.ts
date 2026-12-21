@@ -37,3 +37,27 @@ test("without WebGL 2 the storm picker still works", async ({ page }) => {
   await page.getByRole("combobox", { name: "Storm" }).selectOption("2025-07-05")
   await expect(page.getByRole("heading", { name: "5 July 2025" })).toBeVisible()
 })
+
+test("the map stops drawing while a sheet covers it, and starts again after", async ({ page }) => {
+  await page.addInitScript(() => {
+    const counted = window as typeof window & { draws: number }
+    counted.draws = 0
+    const original = WebGL2RenderingContext.prototype.drawElements
+    WebGL2RenderingContext.prototype.drawElements = function (...args) {
+      counted.draws++
+      return original.apply(this, args)
+    }
+  })
+  const drawsIn = async (ms: number) => {
+    const count = () => page.evaluate(() => (window as typeof window & { draws: number }).draws)
+    const before = await count()
+    await page.waitForTimeout(ms)
+    return (await count()) - before
+  }
+  await page.goto("/")
+  await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/normal/none")
+  await page.getByRole("button", { name: "Duty sheet" }).click()
+  await expect.poll(() => drawsIn(500)).toBe(0)
+  await page.getByRole("button", { name: "Back to the map" }).click()
+  await expect.poll(() => drawsIn(500)).toBeGreaterThan(0)
+})

@@ -2,7 +2,7 @@
   {
     "id": "junctions",
     "claim": "Busy junctions in the model are busy in the city's own counts",
-    "method": "Choose one of 36 settings on 8 of 15 counted junctions and compare ranks on the other 7, 400 times",
+    "method": "Choose the best of 36 settings on 8 of the 15 counted junctions, then compare ranks on the other 7. Repeat with 400 random splits",
     "target": "A median rank correlation of at least 0.4",
     "result": "Median 0.43, with half of the splits between 0.20 and 0.61",
     "passed": true,

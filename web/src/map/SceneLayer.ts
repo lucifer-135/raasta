@@ -83,6 +83,7 @@ export class SceneLayer implements CustomLayerInterface {
   private trips: Blend | null = null
   private readonly blendMs: number
   private needsUpdate = true
+  private covered = false
 
   constructor(
     private readonly city: City,
@@ -164,6 +165,12 @@ export class SceneLayer implements CustomLayerInterface {
     ]
     for (const part of this.parts) this.scene.add(part.mesh)
     this.plannedMesh = plannedBridge.mesh
+  }
+
+  /** Stops the animation while a sheet covers the map. It would keep the graphics chip busy for nothing. */
+  setCovered(covered: boolean): void {
+    this.covered = covered
+    if (!covered) this.map?.triggerRepaint()
   }
 
   /** Moves the picture to a run. `instant` skips the blend, for a change of storm. */
@@ -271,7 +278,7 @@ export class SceneLayer implements CustomLayerInterface {
     this.renderer.resetState()
     this.renderer.clearDepth()
     this.renderer.render(this.scene, this.camera)
-    if (blending || !this.reducedMotion) this.map.triggerRepaint()
+    if (!this.covered && (blending || !this.reducedMotion)) this.map.triggerRepaint()
   }
 
   private move(blend: Blend, values: Float32Array, instant: boolean): void {

@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test"
 export default defineConfig({
   testDir: "e2e",
   expect: { timeout: 15_000 },
+  // Each test draws the map on the processor. More at once is no faster and pushes slow tests past their limit.
+  workers: 3,
   use: {
     ...devices["Desktop Chrome"],
     baseURL: "http://localhost:4173",

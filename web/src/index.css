@@ -37,9 +37,14 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.5rem;
+  gap: 0.75rem 1rem;
   padding: 0.6rem 1rem;
   color: var(--paper);
+}
+
+.bar nav {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .mark {
@@ -434,8 +439,12 @@ button:disabled {
   display: block;
 }
 
-/* The sheet covers the map, which stays loaded behind it. */
-.duty {
+/* The sheet covers the map, which stays loaded behind it. Hiding the map keeps its buttons out of the Tab order. */
+.stage:has(.overlay) > :not(.overlay) {
+  visibility: hidden;
+}
+
+.overlay {
   position: absolute;
   z-index: 3;
   inset: 0;
@@ -443,7 +452,7 @@ button:disabled {
   background: var(--frame);
 }
 
-.duty-tools {
+.overlay-tools {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -452,7 +461,11 @@ button:disabled {
   padding: 0 1rem;
 }
 
-.duty-tools .fix.quiet {
+.overlay-tools .fix {
+  margin: 0;
+}
+
+.overlay-tools .fix.quiet {
   color: var(--paper);
 }
 
@@ -557,29 +570,75 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.sources a {
-  color: inherit;
+.tests .summary {
+  margin: 1rem 0 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 600;
 }
 
-@media (max-width: 760px) {
-  .app {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 60dvh auto;
-    grid-template-areas: "bar" "stage" "panel";
-    height: auto;
-  }
+.check {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  padding: 1rem 0;
+  border-top: 1px solid var(--rule);
+}
 
-  .stage {
-    border-radius: 0;
-  }
+.sheet .check h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+}
 
-  .panel {
-    margin: 12px 12px 0;
-  }
+.check .outcome {
+  color: var(--action);
+  font-weight: 700;
+  line-height: 1.55;
+}
 
-  .notice {
-    margin-left: 0;
-  }
+.check[data-passed="false"] .outcome {
+  color: var(--closedText);
+}
+
+.check dl {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.2rem 0;
+  margin: 0;
+}
+
+.check dt {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.check dd {
+  margin: 0;
+}
+
+.check .found {
+  font-weight: 700;
+}
+
+.sheet .check div > p {
+  margin-top: 0.45rem;
+}
+
+.sheet .limits {
+  padding-top: 0.2rem;
+  border-top: 3px solid var(--ink);
+}
+
+.sheet .limits + .limits {
+  margin-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.limits li {
+  margin-bottom: 0.5rem;
+}
+
+.sheet a {
+  color: inherit;
 }
 
 .fix {
@@ -672,4 +731,199 @@ button:disabled {
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--frame) 80%, transparent);
   color: var(--paper);
+}
+
+/* A finger needs a taller target than a mouse pointer. */
+@media (max-width: 760px), (pointer: coarse) {
+  select,
+  button,
+  .fix,
+  .fix.quiet,
+  .report-box :is(input, select) {
+    min-height: 44px;
+  }
+
+  .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .reports a {
+    padding-block: 0.6rem;
+  }
+
+  /* iOS zooms the page when the text of a field is smaller than this. */
+  select,
+  .report-box :is(textarea, input, select) {
+    font-size: 16px;
+  }
+}
+
+/* The map holds the top half of the screen while the panel scrolls below it. Paper has its own rules in print.css. */
+@media screen and (max-width: 760px) {
+  .app {
+    --strip: 1.8rem;
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    padding-top: var(--strip);
+  }
+
+  .bar {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .bar .notice {
+    position: fixed;
+    z-index: 4;
+    inset: 0 0 auto;
+    height: var(--strip);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 600;
+    line-height: var(--strip);
+    text-align: center;
+  }
+
+  .mark {
+    flex-basis: 100%;
+    font-size: 1.3rem;
+  }
+
+  .mark [lang="hi"] {
+    font-size: 1.05rem;
+  }
+
+  .picker {
+    flex: 1;
+  }
+
+  .picker select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .play,
+  .bar nav {
+    flex-basis: 100%;
+  }
+
+  .bar nav button {
+    flex: 1 1 auto;
+    padding-inline: 0.4rem;
+  }
+
+  .stage {
+    position: sticky;
+    z-index: 2;
+    top: var(--strip);
+    height: 50svh;
+    border-radius: 0;
+  }
+
+  /* The key runs along the bottom edge, so the middle of a small map stays clear. */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.7rem;
+    right: 0;
+    bottom: 24px;
+    left: 0;
+    max-width: none;
+    padding: 0.35rem 0.75rem;
+    border-radius: 0;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .legend li {
+    grid-template-columns: 1.2rem auto;
+    gap: 0.35rem;
+  }
+
+  .legend li + li {
+    margin: 0;
+  }
+
+  .legend .detail {
+    display: none;
+  }
+
+  .spot-label.closed {
+    --post: 60px;
+    font-size: 13px;
+  }
+
+  .bridge-label.planned {
+    --post: 40px;
+    font-size: 13px;
+  }
+
+  /* Two fingers turn the map, and the button for it would cover the labels. */
+  .maplibregl-ctrl-group .maplibregl-ctrl-compass {
+    display: none;
+  }
+
+  .panel {
+    overflow: visible;
+    margin: 12px 12px 0;
+  }
+
+  /* Only the figures stay in view, under the map. The words around them would fill a small screen. */
+  .trip {
+    display: contents;
+  }
+
+  .trip dl {
+    position: sticky;
+    z-index: 1;
+    top: calc(var(--strip) + 50svh);
+    margin: 0 -1.25rem;
+    padding: 0.4rem 1.25rem;
+    border-block: 1px solid var(--rule);
+    background: var(--paper);
+  }
+
+  .app:has(.overlay) .panel {
+    display: none;
+  }
+
+  .stage:has(.overlay) {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+
+  .stage:has(.overlay) > :not(.overlay) {
+    display: none;
+  }
+
+  .overlay {
+    position: static;
+  }
+
+  .overlay-tools {
+    margin-top: 0.25rem;
+    padding: 0 0.75rem;
+  }
+
+  .sheet {
+    margin: 0.75rem 0 0;
+    padding: 1.2rem 1rem 1.5rem;
+  }
+
+  /* The strip at the top of the screen already says it. */
+  .sheet .notice {
+    display: none;
+  }
+
+  .sheet .columns,
+  .check {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -225,7 +225,8 @@ def check_junctions(city: City) -> Check:
     return Check(
         id="junctions",
         claim="Busy junctions in the model are busy in the city's own counts",
-        method="Choose one of 36 settings on 8 of 15 counted junctions and compare ranks on the other 7, 400 times",
+        method="Choose the best of 36 settings on 8 of the 15 counted junctions, then compare ranks on the other 7. "
+        "Repeat with 400 random splits",
         target="A median rank correlation of at least 0.4",
         result=f"Median {chosen['median']:.2f}, with half of the splits between {chosen['lower']:.2f} and {chosen['upper']:.2f}",
         passed=chosen["median"] >= 0.4,

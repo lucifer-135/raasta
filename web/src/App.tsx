@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
@@ -7,11 +7,18 @@ import { DutySheet } from "./panels/DutySheet"
 import { buildDutySheet } from "./panels/dutyContent"
 import { ReportBox } from "./panels/ReportBox"
 import { StormPanel } from "./panels/StormPanel"
+import { TestsPage } from "./panels/TestsPage"
 import { locationPoint, type AddedReport, type ReportLocation } from "./report/location"
 import { JUHI_ONLY, scenarios } from "./story/scenarios"
-import { currentRun, initialStory, storyReducer } from "./story/story"
+import { currentRun, initialStory, storyReducer, type Story } from "./story/story"
 
 const hasWebGL2 = () => document.createElement("canvas").getContext("webgl2") !== null
+
+const PAGES: { view: Exclude<Story["view"], "map">; title: string }[] = [
+  { view: "report", title: "Add a report" },
+  { view: "duty", title: "Duty sheet" },
+  { view: "tests", title: "How we tested" },
+]
 
 export default function App() {
   const [story, dispatch] = useReducer(storyReducer, initialStory)
@@ -26,6 +33,12 @@ export default function App() {
   const canDrawMap = useMemo(hasWebGL2, [mapBuild])
   const reporting = story.view === "report"
   const draftAt = useMemo(() => (city && reporting ? locationPoint(city, location) : null), [city, reporting, location])
+  const openedFrom = useRef<HTMLButtonElement | null>(null)
+  const closeView = () => {
+    dispatch({ type: "show", view: "map" })
+    // The button that was pressed disappears with its page, so the keyboard goes back to where it came from.
+    openedFrom.current?.focus()
+  }
   const placeReport = useCallback((at: [number, number]) => setLocation({ kind: "map", at }), [])
 
   useEffect(() => {
@@ -77,6 +90,7 @@ export default function App() {
         runKey={runKey}
         playing={story.phase === "storm"}
         plannedBridge={story.fixedSpotId === PLANNED_BRIDGE_SPOT}
+        covered={story.view === "duty" || story.view === "tests"}
         reports={added}
         draftAt={draftAt}
         onPick={reporting && location.kind === "map" ? placeReport : null}
@@ -124,22 +138,22 @@ export default function App() {
         >
           {story.phase === "normal" ? playLabel : "Back to normal"}
         </button>
-        <button
-          type="button"
-          disabled={!city}
-          aria-pressed={reporting}
-          onClick={() => dispatch({ type: "show", view: reporting ? "map" : "report" })}
-        >
-          Add a report
-        </button>
-        <button
-          type="button"
-          disabled={!city}
-          aria-pressed={story.view === "duty"}
-          onClick={() => dispatch({ type: "show", view: story.view === "duty" ? "map" : "duty" })}
-        >
-          Duty sheet
-        </button>
+        <nav aria-label="Pages">
+          {PAGES.map(({ view, title }) => (
+            <button
+              key={view}
+              type="button"
+              disabled={!city}
+              aria-pressed={story.view === view}
+              onClick={(event) => {
+                openedFrom.current = event.currentTarget
+                dispatch({ type: "show", view: story.view === view ? "map" : view })
+              }}
+            >
+              {title}
+            </button>
+          ))}
+        </nav>
         <p className="notice">Planning model, not a flood warning.</p>
       </header>
       <main className="stage">
@@ -149,9 +163,10 @@ export default function App() {
             stormTitle={storm.title}
             stormTotal={city.storms.length}
             sheet={buildDutySheet(city, shownRuns, added)}
-            onClose={() => dispatch({ type: "show", view: "map" })}
+            onClose={closeView}
           />
         )}
+        {story.view === "tests" && <TestsPage onClose={closeView} />}
       </main>
       <aside className="panel">
         {city && storm && !reporting && (
@@ -175,7 +190,7 @@ export default function App() {
               added={added}
               onAdd={(report) => setAdded((list) => [...list, { ...report, id: (list.at(-1)?.id ?? 0) + 1 }])}
               onRemove={(id) => setAdded((list) => list.filter((report) => report.id !== id))}
-              onClose={() => dispatch({ type: "show", view: "map" })}
+              onClose={closeView}
             />
           </div>
         )}

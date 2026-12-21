@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react"
 import { describeWater } from "../report/describe"
 import type { DutySheetData } from "./dutyContent"
+import { Overlay } from "./Overlay"
 
 // With this many added reports the sheet still prints on one page.
 const MOST_ADDED = 6
@@ -11,15 +12,14 @@ type Props = { stormTitle: string; stormTotal: number; sheet: DutySheetData; onC
 export function DutySheet({ stormTitle, stormTotal, sheet, onClose }: Props) {
   const { pumpFirst, pumpNext, staffBridges, added, sources } = sheet
   return (
-    <div className="duty">
-      <div className="duty-tools">
+    <Overlay
+      onClose={onClose}
+      tools={
         <button type="button" className="fix" onClick={() => window.print()}>
           Print
         </button>
-        <button type="button" className="fix quiet" onClick={onClose}>
-          Back to the map
-        </button>
-      </div>
+      }
+    >
       <article aria-labelledby="duty-title" className="sheet">
         <header>
           <div>
@@ -111,7 +111,7 @@ export function DutySheet({ stormTitle, stormTotal, sheet, onClose }: Props) {
           </p>
         </Section>
       </article>
-    </div>
+    </Overlay>
   )
 }
 

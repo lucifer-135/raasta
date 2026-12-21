@@ -49,3 +49,45 @@ export type StormRuns = {
   bridges: BridgeResult[]
   repairs: Repair[]
 }
+
+type CheckBase = {
+  claim: string
+  method: string
+  target: string
+  result: string
+  passed: boolean
+  /** Part of the stop rule that was set before the test ran. */
+  gate: boolean
+}
+type JamScore = { auc: number; p: number; places: number }
+
+/** One entry of `checks.json`. The details listed here are only those the app shows. */
+export type Check = CheckBase &
+  (
+    | { id: "junctions" }
+    | { id: "first_repair" }
+    | {
+        id: "bridges"
+        /** What was decided once the result was known. */
+        afterResult?: string
+        /** Runs are named "<scenario> <traffic setting>". */
+        details: {
+          topThree: Record<string, string[]>
+          jhakarkatiRank: Record<string, number>
+          namedBridgesFoundByNearestThree: number
+        }
+      }
+    | { id: "jams"; details: { jams: number; bySetting: Record<string, { placesWithoutFloodedRoads: JamScore }> } }
+  )
+
+/** `hindi_check.json`, written by `scripts/score-reports.ts`. */
+export type HindiCheck = {
+  model: string
+  sentences: number
+  correct: number
+  total: number
+  stated: Record<"place" | "date" | "depthCm", { correct: number; total: number }>
+  invented: number
+  target: number
+  passed: boolean
+}

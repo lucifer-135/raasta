@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test"
 
+// These tests are about the sheet. Without the moving traffic behind it they finish much sooner.
+test.use({ contextOptions: { reducedMotion: "reduce" } })
+
 const openSheet = async (page: Page) => {
   await page.getByRole("button", { name: "Duty sheet" }).click()
   return page.getByRole("article", { name: "Duty sheet" })

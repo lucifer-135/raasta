@@ -14,6 +14,10 @@ setWorkerUrl(workerUrl)
 
 // Between Govindnagar and Naya flyovers, so Juhi Khalwa and the three reported bridges start in view.
 const START_CENTRE: [number, number] = [80.326, 26.451]
+const START_ZOOM = 13.3
+// On a phone the same bridges have to fit a map about a third as wide.
+const PHONE_WIDTH = 500
+const PHONE_START_ZOOM = 12.35
 // Slowed spots are many; their labels appear only once the map is close enough to separate them.
 const SLOWED_LABEL_ZOOM = 13.8
 const DRY_VIEW = { pitch: 45, bearing: 0 }
@@ -28,6 +32,8 @@ type Props = {
   runKey: string
   playing: boolean
   plannedBridge: boolean
+  /** A sheet lies over the map. */
+  covered: boolean
   /** Reports the user added, and the one still being checked. */
   reports: { place: string; at: [number, number] }[]
   draftAt: [number, number] | null
@@ -43,7 +49,19 @@ type Pin = { marker: Marker; at: [number, number]; shown: string }
  * Holds the map: MapLibre moves the camera and carries the labels, SceneLayer draws the city.
  * Labels are HTML, so no font service is needed. `data-run` names the run on screen.
  */
-export function MapView({ city, flooded, run, runKey, playing, plannedBridge, reports, draftAt, onPick, onLost }: Props) {
+export function MapView({
+  city,
+  flooded,
+  run,
+  runKey,
+  playing,
+  plannedBridge,
+  covered,
+  reports,
+  draftAt,
+  onPick,
+  onLost,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState<{ map: Map; layer: SceneLayer } | null>(null)
   const shownStorm = useRef<string | null>(null)
@@ -55,7 +73,7 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge, re
       container: container.current,
       style: makeStyle(),
       center: START_CENTRE,
-      zoom: 13.3,
+      zoom: container.current.clientWidth < PHONE_WIDTH ? PHONE_START_ZOOM : START_ZOOM,
       minZoom: 11,
       maxZoom: 17,
       maxPitch: 70,
@@ -107,6 +125,8 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge, re
     if (container.current) container.current.dataset.run = runKey
   }, [ready, run, runKey])
 
+  useEffect(() => ready?.layer.setCovered(covered), [ready, covered])
+
   useEffect(() => {
     if (!ready) return
     ready.map.easeTo({ ...(playing ? STORM_VIEW : DRY_VIEW), duration: prefersReducedMotion() ? 0 : 1800 })
@@ -143,12 +163,20 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge, re
   useEffect(() => {
     if (!ready || !onPick) return
     const { map, layer } = ready
+    const canvas = map.getCanvas()
     const pick = (event: MapMouseEvent) => onPick(groundUnder(map, layer, event.point))
+    // The arrow keys already move the map, so Enter takes the middle of it.
+    const pickMiddle = (event: KeyboardEvent) => {
+      const { clientWidth, clientHeight } = canvas
+      if (event.key === "Enter") onPick(groundUnder(map, layer, { x: clientWidth / 2, y: clientHeight / 2 }))
+    }
     map.on("click", pick)
-    map.getCanvas().style.cursor = "crosshair"
+    canvas.addEventListener("keydown", pickMiddle)
+    canvas.style.cursor = "crosshair"
     return () => {
       map.off("click", pick)
-      map.getCanvas().style.cursor = ""
+      canvas.removeEventListener("keydown", pickMiddle)
+      canvas.style.cursor = ""
     }
   }, [ready, onPick])
 
@@ -179,8 +207,14 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge, re
         </li>
         {playing && (
           <li>
-            <span className="swatch hill" /> Raised ground: minutes the flood adds to trips from homes there. Each line
-            is 1 minute, each thick line 5, and it stops at {MAX_MINUTES}. It is not land height.
+            <span className="swatch hill" />
+            <span>
+              Raised ground: minutes the flood adds to trips from homes there.{" "}
+              <span className="detail">
+                Each line is 1 minute, each thick line 5, and it stops at {MAX_MINUTES}.{" "}
+              </span>
+              It is not land height.
+            </span>
           </li>
         )}
       </ul>
