@@ -87,6 +87,16 @@ button {
   cursor: pointer;
 }
 
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.bar button[aria-pressed="true"] {
+  background: var(--frame);
+  color: var(--paper);
+}
+
 .play {
   font-weight: 700;
 }
@@ -245,6 +255,64 @@ button {
   font-weight: 700;
 }
 
+.report-box > .fix.quiet {
+  margin: 0 0 0.6rem;
+}
+
+.report-box label {
+  display: block;
+  margin-top: 0.7rem;
+  font-weight: 600;
+}
+
+.report-box :is(textarea, input, select) {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.report-box textarea {
+  resize: vertical;
+}
+
+.report-box .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.report-box .hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+}
+
+.report-box .details .fix {
+  margin-top: 0.8rem;
+}
+
+.examples {
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.examples p {
+  margin: 0;
+}
+
+.report-message {
+  margin: 1rem 0 0;
+  font-weight: 600;
+}
+
+.reports.added li {
+  grid-template-columns: 1fr auto;
+}
+
 .first-repair p {
   margin: 0.5rem 0;
 }
@@ -281,7 +349,8 @@ button {
   color: var(--slowedText);
 }
 
-.name [lang="hi"] {
+.name [lang="hi"],
+.added .name span {
   display: block;
   font-size: 0.9rem;
   opacity: 0.75;
@@ -346,6 +415,11 @@ button {
   --post: 56px;
   --plate: var(--planned);
   font-size: 15px;
+}
+
+.spot-label.reported {
+  --post: 64px;
+  --plate: var(--focus);
 }
 
 .spot-label.slowed strong {

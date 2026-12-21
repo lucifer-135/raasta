@@ -1,8 +1,8 @@
-import { AttributionControl, Map, Marker, NavigationControl, setWorkerUrl, type PointLike } from "maplibre-gl"
+import { AttributionControl, Map, Marker, NavigationControl, setWorkerUrl, type MapMouseEvent, type PointLike } from "maplibre-gl"
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url"
 import { useEffect, useRef, useState } from "react"
 import type { City, Report, RunData } from "../data/types"
-import { toLngLat } from "./geometry"
+import { middlePoint, toLngLat, toMetres } from "./geometry"
 import { PLANNED_BRIDGE_SPOT } from "./bridges"
 import { MAX_MINUTES } from "./hills"
 import { SceneLayer } from "./SceneLayer"
@@ -28,6 +28,11 @@ type Props = {
   runKey: string
   playing: boolean
   plannedBridge: boolean
+  /** Reports the user added, and the one still being checked. */
+  reports: { place: string; at: [number, number] }[]
+  draftAt: [number, number] | null
+  /** Set while a click on the map should place a report. */
+  onPick: ((at: [number, number]) => void) | null
 }
 /** A label and the place it belongs to, in pipeline metres. */
 type Pin = { marker: Marker; at: [number, number]; shown: string }
@@ -36,7 +41,7 @@ type Pin = { marker: Marker; at: [number, number]; shown: string }
  * Holds the map: MapLibre moves the camera and carries the labels, SceneLayer draws the city.
  * Labels are HTML, so no font service is needed. `data-run` names the run on screen.
  */
-export function MapView({ city, flooded, run, runKey, playing, plannedBridge }: Props) {
+export function MapView({ city, flooded, run, runKey, playing, plannedBridge, reports, draftAt, onPick }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState<{ map: Map; layer: SceneLayer } | null>(null)
   const shownStorm = useRef<string | null>(null)
@@ -125,6 +130,25 @@ export function MapView({ city, flooded, run, runKey, playing, plannedBridge }: 
     return keepPins(pins.current, added)
   }, [ready, city, flooded])
 
+  useEffect(() => {
+    if (!ready) return
+    const added = reports.map((report) => addPin(ready.map, "spot-label reported", report.at, report.place, "Reported"))
+    if (draftAt) added.push(addPin(ready.map, "spot-label reported", draftAt, "New report"))
+    return keepPins(pins.current, added)
+  }, [ready, reports, draftAt])
+
+  useEffect(() => {
+    if (!ready || !onPick) return
+    const { map, layer } = ready
+    const pick = (event: MapMouseEvent) => onPick(groundUnder(map, layer, event.point))
+    map.on("click", pick)
+    map.getCanvas().style.cursor = "crosshair"
+    return () => {
+      map.off("click", pick)
+      map.getCanvas().style.cursor = ""
+    }
+  }, [ready, onPick])
+
   return (
     <>
       <div ref={container} className="map" aria-label="Map of Kanpur roads" role="region" />
@@ -167,6 +191,22 @@ function addPin(map: Map, className: string, at: [number, number], name: string,
   return { marker: marker.setLngLat(toLngLat(...at)).addTo(map), at, shown: "" }
 }
 
+/**
+ * The place whose drawn ground is under the pointer. MapLibre knows only the flat map, which is
+ * hundreds of metres off where the ground is raised, so this steps towards the point that is drawn
+ * there. It settles within a few steps because the hills are far wider than they are tall.
+ */
+function groundUnder(map: Map, layer: SceneLayer, pointer: { x: number; y: number }): [number, number] {
+  let at: [number, number] = [0, 0]
+  let [dx, dy] = [0, 0]
+  for (let step = 0; step < 12; step++) {
+    const { lng, lat } = map.unproject([pointer.x - dx, pointer.y - dy])
+    at = toMetres(lng, lat)
+    ;[dx, dy] = layer.offsetOnScreen(...at)
+  }
+  return at
+}
+
 /** Keeps these pins on the hills until the returned function takes them off the map. */
 function keepPins(pins: Set<Pin>, added: Pin[]): () => void {
   added.forEach((pin) => pins.add(pin))
@@ -189,12 +229,4 @@ function label(className: string, name: string, state?: string): HTMLElement {
   plate.append(name)
   element.append(plate)
   return element
-}
-
-/** The middle of the spot's longest flooded road. */
-function middlePoint(paths: number[][]): [number, number] {
-  const longest = paths.reduce((a, b) => (b.length > a.length ? b : a))
-  const last = longest.length / 2 - 1
-  const [before, after] = [2 * Math.floor(last / 2), 2 * Math.ceil(last / 2)]
-  return [(longest[before] + longest[after]) / 2, (longest[before + 1] + longest[after + 1]) / 2]
 }

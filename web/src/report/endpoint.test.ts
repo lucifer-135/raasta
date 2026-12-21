@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+
+const report = "जूही खलवा पुल में दो फीट पानी भर गया।"
+const answer = { place: "जूही खलवा पुल", date: null, depth_value: 2, depth_unit: "ft" }
+const modelReply = (text: string) =>
+  Response.json({ output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text }] }] })
+const send = (body: unknown, ip = "1.2.3.4") =>
+  new Request("http://localhost/api/extract", {
+    method: "POST",
+    headers: { "x-forwarded-for": ip },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  })
+
+const service = vi.fn<typeof fetch>()
+let POST: (request: Request) => Promise<Response>
+
+beforeEach(async () => {
+  // The request limit lives in the module, so each test starts with a fresh copy.
+  vi.resetModules()
+  vi.stubEnv("ADAPTION_API_KEY", "test-key")
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  service.mockReset().mockImplementation(async () => modelReply(JSON.stringify(answer)))
+  vi.stubGlobal("fetch", service)
+  ;({ POST } = await import("../../api/extract"))
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+test("a report comes back as fields", async () => {
+  const response = await POST(send({ report }))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ place: "जूही खलवा पुल", date: null, depthCm: 61 })
+  const [url, init] = service.mock.calls[0]
+  expect(url).toBe("https://api.prod.adaptionlabs.ai/api/v1/responses")
+  expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-key")
+})
+
+test("empty and over-long reports return 400", async () => {
+  for (const body of [{ report: "" }, { report: "   " }, { report: "अ".repeat(2001) }, { report: 5 }, {}, null, "not json"]) {
+    const response = await POST(send(body))
+    expect(response.status).toBe(400)
+    expect(await response.json()).toHaveProperty("error")
+  }
+  expect(service).not.toHaveBeenCalled()
+})
+
+test("the 11th request in a minute returns 429", async () => {
+  vi.useFakeTimers()
+  for (let i = 0; i < 10; i++) expect((await POST(send({ report }))).status).toBe(200)
+  expect((await POST(send({ report }))).status).toBe(429)
+  expect((await POST(send({ report }, "5.6.7.8"))).status).toBe(200)
+  vi.advanceTimersByTime(60_001)
+  expect((await POST(send({ report }))).status).toBe(200)
+})
+
+test("a missing key returns 503", async () => {
+  vi.stubEnv("ADAPTION_API_KEY", "")
+  expect((await POST(send({ report }))).status).toBe(503)
+  expect(service).not.toHaveBeenCalled()
+})
+
+test("a slow service returns 504 after 10 s", async () => {
+  vi.useFakeTimers()
+  service.mockImplementation(
+    (_url, init) =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason))),
+  )
+  const pending = POST(send({ report }))
+  await vi.advanceTimersByTimeAsync(9_900)
+  expect(await Promise.race([pending, "still waiting"])).toBe("still waiting")
+  await vi.advanceTimersByTimeAsync(200)
+  expect((await pending).status).toBe(504)
+})
+
+test("the log says what failed but never holds the report or the key", async () => {
+  service.mockImplementationOnce(async () => new Response("", { status: 401 }))
+  await POST(send({ report }))
+  // A JSON error quotes the text it could not read, which can be part of the report.
+  service.mockImplementationOnce(async () => modelReply(`{${report}}`))
+  await POST(send({ report }))
+  const logged = vi.mocked(console.error).mock.calls.map((call) => call.join(" "))
+  expect(logged[0]).toContain("HTTP 401")
+  expect(logged).toHaveLength(2)
+  expect(logged.join()).not.toMatch(/जूही|test-key/)
+})
+
+test("a failing service or an unreadable reply returns 502 without its details", async () => {
+  service.mockImplementationOnce(async () => new Response("secret detail", { status: 500 }))
+  const failed = await POST(send({ report }))
+  expect(failed.status).toBe(502)
+  expect(await failed.text()).not.toContain("secret detail")
+  service.mockImplementationOnce(async () => modelReply("sorry"))
+  expect((await POST(send({ report }))).status).toBe(502)
+  service.mockImplementationOnce(async () => {
+    throw new TypeError("fetch failed")
+  })
+  expect((await POST(send({ report }))).status).toBe(502)
+})

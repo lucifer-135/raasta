@@ -39,3 +39,9 @@ test("currentRun returns the fixed run only while a fix is set", () => {
 test("show changes only the view", () => {
   expect(storyReducer(played, { type: "show", view: "tests" })).toEqual({ ...played, view: "tests" })
 })
+
+test("playing or choosing a storm brings its findings back into view", () => {
+  const reporting = storyReducer(initialStory, { type: "show", view: "report" })
+  expect(storyReducer(reporting, { type: "play" }).view).toBe("map")
+  expect(storyReducer(reporting, { type: "chooseStorm", stormId: "2025-08-04" }).view).toBe("map")
+})

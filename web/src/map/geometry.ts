@@ -53,3 +53,11 @@ export function subdivide(path: number[], step: number): number[] {
   }
   return points
 }
+
+/** The middle of the longest of these paths. */
+export function middlePoint(paths: number[][]): [number, number] {
+  const longest = paths.reduce((a, b) => (b.length > a.length ? b : a))
+  const last = longest.length / 2 - 1
+  const [before, after] = [2 * Math.floor(last / 2), 2 * Math.ceil(last / 2)]
+  return [(longest[before] + longest[after]) / 2, (longest[before + 1] + longest[after + 1]) / 2]
+}

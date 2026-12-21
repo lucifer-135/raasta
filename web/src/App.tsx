@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useReducer, useState } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react"
 import { loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
 import { MapView } from "./map/MapView"
+import { ReportBox } from "./panels/ReportBox"
 import { StormPanel } from "./panels/StormPanel"
+import { locationPoint, type AddedReport, type ReportLocation } from "./report/location"
 import { JUHI_ONLY, scenarios } from "./story/scenarios"
 import { currentRun, initialStory, storyReducer } from "./story/story"
 
@@ -15,7 +17,12 @@ export default function App() {
   const [runs, setRuns] = useState<StormRuns | null>(null)
   const [underpassRuns, setUnderpassRuns] = useState<StormRuns | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [added, setAdded] = useState<AddedReport[]>([])
+  const [location, setLocation] = useState<ReportLocation>({ kind: "none" })
   const canDrawMap = useMemo(hasWebGL2, [])
+  const reporting = story.view === "report"
+  const draftAt = useMemo(() => (city && reporting ? locationPoint(city, location) : null), [city, reporting, location])
+  const placeReport = useCallback((at: [number, number]) => setLocation({ kind: "map", at }), [])
 
   useEffect(() => {
     const fail = (error: Error) => setLoadError(error.message)
@@ -65,6 +72,9 @@ export default function App() {
         runKey={runKey}
         playing={story.phase === "storm"}
         plannedBridge={story.fixedSpotId === PLANNED_BRIDGE_SPOT}
+        reports={added}
+        draftAt={draftAt}
+        onPick={reporting && location.kind === "map" ? placeReport : null}
       />
     )
   else stage = <p className="message">Loading the roads of Kanpur…</p>
@@ -108,11 +118,19 @@ export default function App() {
         >
           {story.phase === "normal" ? playLabel : "Back to normal"}
         </button>
+        <button
+          type="button"
+          disabled={!city}
+          aria-pressed={reporting}
+          onClick={() => dispatch({ type: "show", view: reporting ? "map" : "report" })}
+        >
+          Add a report
+        </button>
         <p className="notice">Planning model, not a flood warning.</p>
       </header>
       <main className="stage">{stage}</main>
       <aside className="panel">
-        {city && storm && (
+        {city && storm && !reporting && (
           <StormPanel
             city={city}
             storm={storm}
@@ -121,6 +139,21 @@ export default function App() {
             underpassRuns={underpassRuns}
             dispatch={dispatch}
           />
+        )}
+        {/* Hidden rather than removed, so a half-checked report survives a look at the storm. */}
+        {city && (
+          <div hidden={!reporting}>
+            <ReportBox
+              city={city}
+              canPick={canDrawMap}
+              location={location}
+              onLocation={setLocation}
+              added={added}
+              onAdd={(report) => setAdded((list) => [...list, { ...report, id: (list.at(-1)?.id ?? 0) + 1 }])}
+              onRemove={(id) => setAdded((list) => list.filter((report) => report.id !== id))}
+              onClose={() => dispatch({ type: "show", view: "map" })}
+            />
+          </div>
         )}
       </aside>
     </div>

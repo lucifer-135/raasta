@@ -4,7 +4,7 @@ export type Story = {
   stormId: string
   phase: "normal" | "storm"
   fixedSpotId: string | null
-  view: "map" | "duty" | "tests"
+  view: "map" | "report" | "duty" | "tests"
 }
 
 export type StoryAction =
@@ -21,11 +21,11 @@ export const initialStory: Story = { stormId: "2025-09-08", phase: "normal", fix
 export function storyReducer(story: Story, action: StoryAction): Story {
   switch (action.type) {
     case "play":
-      return { ...story, phase: "storm" }
+      return { ...story, phase: "storm", view: "map" }
     case "reset":
       return { ...story, phase: "normal", fixedSpotId: null }
     case "chooseStorm":
-      return { ...story, stormId: action.stormId, phase: "normal", fixedSpotId: null }
+      return { ...story, stormId: action.stormId, phase: "normal", fixedSpotId: null, view: "map" }
     case "fix":
       // A repair only means something once the roads have flooded.
       return story.phase === "storm" ? { ...story, fixedSpotId: action.spotId } : story
