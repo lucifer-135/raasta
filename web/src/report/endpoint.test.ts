@@ -108,3 +108,46 @@ test("a failing service or an unreadable reply returns 502 without its details",
   })
   expect((await POST(send({ report }))).status).toBe(502)
 })
+
+const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+
+test("a photo comes back as the text in it", async () => {
+  service.mockImplementationOnce(async () => modelReply(`\n${report}\n`))
+  const response = await POST(send({ photo }))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ text: report })
+  const sent = JSON.parse(String(service.mock.calls[0][1]?.body))
+  expect(sent.input[0].content).toContainEqual({ type: "input_image", image_url: photo })
+})
+
+test("a photo without text gives an empty text, and a long one is cut to what the box holds", async () => {
+  service.mockImplementationOnce(async () => modelReply("NO TEXT"))
+  expect(await (await POST(send({ photo }))).json()).toEqual({ text: "" })
+  service.mockImplementationOnce(async () => modelReply("अ".repeat(2500)))
+  expect((await (await POST(send({ photo }))).json()).text).toHaveLength(2000)
+})
+
+test("only a picture of a sensible size is passed on, never a link", async () => {
+  const tooLarge = `data:image/jpeg;base64,${"A".repeat(4_000_000)}`
+  for (const bad of ["https://example.com/a.jpg", "data:image/svg+xml;base64,PHN2Zz4=", "data:image/jpeg;base64,", tooLarge, 5]) {
+    expect((await POST(send({ photo: bad }))).status).toBe(400)
+  }
+  expect(service).not.toHaveBeenCalled()
+})
+
+test("a photo that cannot be read says so, and is not logged", async () => {
+  service.mockImplementationOnce(async () => new Response("", { status: 500 }))
+  const response = await POST(send({ photo }))
+  expect(response.status).toBe(502)
+  expect(await response.json()).toEqual({ error: "The reading service could not read this photo." })
+  expect(vi.mocked(console.error).mock.calls.join()).not.toContain("base64")
+})
+
+test("photos and reports share one request limit", async () => {
+  service.mockImplementation(async () => modelReply(JSON.stringify(answer)))
+  for (let i = 0; i < 5; i++) {
+    await POST(send({ photo }))
+    await POST(send({ report }))
+  }
+  expect((await POST(send({ photo }))).status).toBe(429)
+})
