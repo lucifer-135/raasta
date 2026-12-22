@@ -161,8 +161,8 @@ export function ReportBox({ city, canPick, location, onLocation, added, onAdd, o
         {reading === "photo" ? "Reading the photo…" : "Choose a photo"}
       </button>
       <p className="hint">
-        Hold the phone close, so that one story fills the photo. The photo is sent to the Adaption reading service. This
-        app does not keep it.
+        Hold the phone close, so that one story fills the photo. Reports and photos are sent to the Adaption reading
+        service. This app does not keep them.
       </p>
       {photo && <img className="photo" src={photo} alt="The photo you chose" />}
       <form onSubmit={read}>
