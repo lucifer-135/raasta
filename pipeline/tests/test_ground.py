@@ -37,6 +37,19 @@ def test_the_value_is_the_distance_to_the_shore(tmp_path):
     assert not park.any()
 
 
+def test_a_slanting_shore_is_smooth(tmp_path):
+    # Measured from whole cells, this shore came out as a row of steps, which the map drew as scallops.
+    lake = {"type": "way", "tags": {"natural": "water"}, "geometry": ring((0, 100), (1000, 400), (1000, 800), (0, 800))}
+    water, *_ = bands(tmp_path, lake)
+    east = np.arange(5, 45)
+    for row in (12, 14):
+        above = (row + 0.5) * 20 - (100 + 0.3 * (east + 0.5) * 20)
+        near = np.abs(above) < 45
+        expected = SHORE_M + above / np.hypot(1, 0.3)
+        assert near.sum() > 10
+        assert np.abs(water[row, east] - expected)[near].max() < 3
+
+
 def test_a_river_made_of_several_pieces_keeps_its_island(tmp_path):
     bank = box(100, 100, 900, 700)
     # The second piece is drawn the other way round, as OpenStreetMap allows.

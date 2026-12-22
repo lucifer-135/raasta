@@ -19,6 +19,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from raasta.network import to_xy
 
 SHORE_M = 55  # the web app adds the same number, so that 0 can stand for "far from any shore"
+FINER = 4  # shores are measured on cells this many times smaller, or they come out as a row of steps
 LAMP_SPREAD_M = 70
 BRIGHTEST_SHARE = 0.995  # the few densest blocks would leave the rest of the city dark
 
@@ -65,8 +66,9 @@ def _is_water(tags: dict[str, str]) -> bool:
 
 def _shore_distance(elements: list[dict], shape: GroundShape) -> NDArray[np.uint8]:
     """Metres to the nearest edge plus SHORE_M: larger inside the shapes, smaller outside."""
-    inside = np.zeros((shape.rows, shape.cols), dtype=bool)
-    grid = Affine(shape.cell_m, 0, shape.west, 0, shape.cell_m, shape.south)
+    cell_m = shape.cell_m / FINER
+    inside = np.zeros((shape.rows * FINER, shape.cols * FINER), dtype=bool)
+    grid = Affine(cell_m, 0, shape.west, 0, cell_m, shape.south)
     for element in elements:
         outer, inner = _rings(element)
         if outer:
@@ -74,10 +76,11 @@ def _shore_distance(elements: list[dict], shape: GroundShape) -> NDArray[np.uint
         if inner:
             inside &= ~rasterize([_polygon(ring) for ring in inner], inside.shape, transform=grid).astype(bool)
     if not inside.any():
-        return np.zeros(inside.shape, dtype=np.uint8)
+        return np.zeros((shape.rows, shape.cols), dtype=np.uint8)
     # The edge runs between two cells, half a cell from the middle of each.
-    metres = (distance_transform_edt(inside) - distance_transform_edt(~inside)) * shape.cell_m
-    metres -= np.sign(metres) * shape.cell_m / 2
+    metres = (distance_transform_edt(inside) - distance_transform_edt(~inside)) * cell_m
+    metres -= np.sign(metres) * cell_m / 2
+    metres = metres.reshape(shape.rows, FINER, shape.cols, FINER).mean(axis=(1, 3))
     return np.clip(np.round(metres + SHORE_M), 0, 255).astype(np.uint8)
 
 
