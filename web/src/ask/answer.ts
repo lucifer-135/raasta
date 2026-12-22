@@ -4,6 +4,7 @@ import { PLANNED_BRIDGE_SPOT } from "../map/bridges"
 import { middlePoint } from "../map/geometry"
 import { testResults } from "../panels/testResults"
 import { bridgeRows, bridgeVerdict, repairVerdict, tripChange } from "../panels/verdicts"
+import { dayInWords } from "../story/dates"
 import { BRIDGE_STORM, JUHI_ONLY, scenarios } from "../story/scenarios"
 import type { Story } from "../story/story"
 import { BRIDGES, type Language, type Question } from "./question"
@@ -52,7 +53,7 @@ export async function answerTo(
       return answer(await bridgeText(city, stormId, bridge.id, data), { stormId, view: "map", at: bridge.at })
     }
     case "trip":
-      return answer(await tripText(city, stormId, data), { stormId, view: "map" })
+      return answer(await tripText(stormId, data), { stormId, view: "map" })
     case "repair": {
       const whole = stormId === JUHI_ONLY ? BRIDGE_STORM : stormId
       const { text, first } = await repairText(city, whole, data)
@@ -70,7 +71,7 @@ export async function answerTo(
     }
     case "duty": {
       const whole = stormId === JUHI_ONLY ? BRIDGE_STORM : stormId
-      const { en, hi } = stormName(city, whole)
+      const { en, hi } = stormName(whole)
       return answer(
         { en: `The duty sheet for a storm like ${en} is open.`, hi: `${hi} जैसी बारिश के लिए ड्यूटी शीट खुली है।` },
         { stormId: whole, view: "duty" },
@@ -86,18 +87,12 @@ export async function answerTo(
   }
 }
 
-const hindiDate = new Intl.DateTimeFormat("hi-IN-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-
-/** The date of a storm in both languages. */
-export function stormName(city: Pick<City, "storms">, stormId: string): Pair {
-  const en = city.storms.find((storm) => storm.id === stormId)?.title ?? stormId
-  return { en, hi: hindiDate.format(new Date(stormId)) }
-}
+const stormName = (stormId: string): Pair => ({ en: dayInWords(stormId, "en"), hi: dayInWords(stormId, "hi") })
 
 /** "In the storm of ..." or "With only Juhi Khalwa closed". */
-function occasion(city: City, stormId: string): Pair {
+function occasion(stormId: string): Pair {
   if (stormId === JUHI_ONLY) return { en: "with only Juhi Khalwa closed", hi: "सिर्फ जूही खलवा बंद होने पर" }
-  const { en, hi } = stormName(city, stormId)
+  const { en, hi } = stormName(stormId)
   return { en: `in the storm of ${en}`, hi: `${hi} की बारिश में` }
 }
 
@@ -109,7 +104,7 @@ const joined = (names: string[], and: string) =>
 const inSentence = (name: string) => name.replace(/^Unnamed/, "an unnamed")
 
 async function trafficText(city: City, stormId: string, data: Data): Promise<Pair> {
-  const when = occasion(city, stormId)
+  const when = occasion(stormId)
   const named = stormId === JUHI_ONLY || stormId === BRIDGE_STORM
   const rows = bridgeRows(city, (await data.runs(stormId)).bridges, named)
   const gaining = rows.filter(({ verdict }) => verdict.match !== "Miss")
@@ -144,7 +139,7 @@ async function bridgeText(city: City, stormId: string, bridgeId: string, data: D
   const result = (await data.runs(stormId)).bridges.find((b) => b.id === bridgeId)
   if (!bridge || !result) throw new Error(`No result is stored for the bridge ${bridgeId}.`)
   const [en, hi] = [bridge.name, BRIDGES[bridgeId].hi]
-  const when = occasion(city, stormId)
+  const when = occasion(stormId)
   const sentences: Record<string, Pair> = {
     "Gains the most": {
       en: `${en} gains more traffic than any other bridge ${when.en}. All four traffic settings agree.`,
@@ -165,18 +160,18 @@ async function bridgeText(city: City, stormId: string, bridgeId: string, data: D
   }
   const text = sentences[bridgeVerdict(result, null).model]
   if (!bridge.reportedAs || (stormId !== JUHI_ONLY && stormId !== BRIDGE_STORM)) return text
-  const jam = stormName(city, BRIDGE_STORM)
+  const jam = stormName(BRIDGE_STORM)
   return {
     en: `${text.en} The news reported a jam there on ${jam.en}.`,
     hi: `${text.hi} खबर के अनुसार ${jam.hi} को वहाँ जाम लगा था।`,
   }
 }
 
-async function tripText(city: City, stormId: string, data: Data): Promise<Pair> {
+async function tripText(stormId: string, data: Data): Promise<Pair> {
   const { dry, storm } = tripChange(await data.runs(stormId), null)
   const [added, before, after] = [storm - dry, dry, storm].map((minutes) => minutes.toFixed(1))
   const closure = stormId === JUHI_ONLY
-  const { en, hi } = stormName(city, stormId)
+  const { en, hi } = stormName(closure ? BRIDGE_STORM : stormId)
   return {
     en:
       `${closure ? "Closing only Juhi Khalwa" : `The storm of ${en}`} adds about ${added} minutes to the average trip ` +
@@ -193,7 +188,7 @@ async function repairText(city: City, stormId: string, data: Data): Promise<{ te
   const first = city.spots.find((spot) => spot.id === firstId)
   const saved = repairs.find((repair) => repair.spotId === firstId)?.saved
   if (!first || !saved) {
-    const { en, hi } = stormName(city, stormId)
+    const { en, hi } = stormName(stormId)
     return {
       first: null,
       text: {
@@ -230,7 +225,7 @@ function stormWith(city: City, spot: Spot, stormId: string): Storm {
 
 function placeText(city: City, spot: Spot, storm: Storm): Pair {
   const total = city.storms.length
-  const { en, hi } = stormName(city, storm.id === JUHI_ONLY ? BRIDGE_STORM : storm.id)
+  const { en, hi } = stormName(storm.id === JUHI_ONLY ? BRIDGE_STORM : storm.id)
   const closed = reportIn(storm, spot)?.closed
   return {
     en:

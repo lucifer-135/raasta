@@ -52,11 +52,11 @@ test("pumpFirst is null when no repair is agreed", () => {
   expect(pumpNext.map((s) => s.nameEn)).toContain("juhi-khalwa")
 })
 
-test("a reported bridge the model missed is staffed, with the reason 'Reported jammed on 8 September 2025'", () => {
+test("a reported bridge the model missed is staffed, and says that the news is the only reason", () => {
   expect(buildDutySheet(city, runs, []).staffBridges).toEqual([
-    { name: "naya", reason: "Gains traffic in all four traffic settings. Reported jammed on 8 September 2025" },
-    { name: "western", reason: "Gains traffic in all four traffic settings" },
-    { name: "jhakarkati", reason: "Reported jammed on 8 September 2025" },
+    { name: "naya", nameHi: "नया फ्लाईओवर", gainsTraffic: true, reportedJammed: true },
+    { name: "western", nameHi: "western", gainsTraffic: true, reportedJammed: false },
+    { name: "jhakarkati", nameHi: "झकरकटी फ्लाईओवर", gainsTraffic: false, reportedJammed: true },
   ])
 })
 
@@ -65,7 +65,7 @@ test("each storm's news report is listed once, and added reports are passed on",
   const sheet = buildDutySheet(city, runs, added)
   expect(sheet.added).toEqual(added)
   expect(sheet.sources).toEqual([
-    { storm: "5 July 2025", url: "https://a.example" },
-    { storm: "8 September 2025", url: "https://b.example" },
+    { stormId: "2025-07-05", url: "https://a.example" },
+    { stormId: "2025-09-08", url: "https://b.example" },
   ])
 })

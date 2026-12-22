@@ -32,6 +32,15 @@ test("the duty sheet prints on one A4 page with the planning-model line", async 
   await expect(page.locator(".map")).toBeHidden()
   await expect(page.getByRole("button", { name: "Print" })).toBeHidden()
   expect(pagesIn(await page.pdf({ format: "A4" }))).toBe(1)
+
+  await page.emulateMedia({ media: "screen" })
+  await page.getByRole("button", { name: "हिंदी में" }).click()
+  const hindi = page.getByRole("article", { name: "ड्यूटी शीट" })
+  await expect(hindi).toContainText("8 सितंबर 2025 जैसी बारिश के लिए")
+  await expect(hindi).toContainText("यह योजना मॉडल है, बाढ़ की चेतावनी नहीं।")
+  await expect(hindi).toContainText("76 सेमी पानी, 8 सितंबर 2025")
+  await page.emulateMedia({ media: "print" })
+  expect(pagesIn(await page.pdf({ format: "A4" }))).toBe(1)
 })
 
 test("another storm changes the sheet, and an undecided one names no first place", async ({ page }) => {

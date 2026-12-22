@@ -1,6 +1,5 @@
 import type { City, Spot, StormRuns } from "../data/types"
 import type { ReportFields } from "../report/extract"
-import { BRIDGE_STORM } from "../story/scenarios"
 import { bridgeRows, repairVerdict } from "./verdicts"
 
 type SheetSpot = Pick<Spot, "nameEn" | "nameHi" | "stormCount">
@@ -8,9 +7,9 @@ type SheetSpot = Pick<Spot, "nameEn" | "nameHi" | "stormCount">
 export type DutySheetData = {
   pumpFirst: SheetSpot | null
   pumpNext: SheetSpot[]
-  staffBridges: { name: string; reason: string }[]
+  staffBridges: { name: string; nameHi: string; gainsTraffic: boolean; reportedJammed: boolean }[]
   added: ReportFields[]
-  sources: { storm: string; url: string }[]
+  sources: { stormId: string; url: string }[]
 }
 
 const MOST_NEXT = 8
@@ -25,13 +24,13 @@ export function buildDutySheet(
 ): DutySheetData {
   const firstId = repairVerdict(runs.repairs).first
   const first = city.spots.find((spot) => spot.id === firstId)
-  const links = city.storms.flatMap(({ title, reports }) => reports.map((report) => [report.sourceUrl, title] as const))
+  const links = city.storms.flatMap(({ id, reports }) => reports.map((report) => [report.sourceUrl, id] as const))
   return {
     pumpFirst: first ? forSheet(first) : null,
     pumpNext: mostOftenFlooded(city.spots.filter((spot) => spot.id !== firstId)),
     staffBridges: staffBridges(city, runs),
     added,
-    sources: [...new Map(links)].map(([url, storm]) => ({ storm, url })),
+    sources: [...new Map(links)].map(([url, stormId]) => ({ stormId, url })),
   }
 }
 
@@ -44,12 +43,10 @@ function mostOftenFlooded(spots: Spot[]): DutySheetData["pumpNext"] {
     .map(forSheet)
 }
 
-function staffBridges(city: Pick<City, "spots" | "bridges" | "storms">, runs: Pick<StormRuns, "bridges">) {
-  const reportedOn = city.storms.find((storm) => storm.id === BRIDGE_STORM)?.title
-  return bridgeRows(city, runs.bridges, true).map(({ name, verdict }) => {
-    const reasons = []
-    if (verdict.match !== "Miss") reasons.push("Gains traffic in all four traffic settings")
-    if (verdict.match !== "Not reported") reasons.push(`Reported jammed on ${reportedOn}`)
-    return { name, reason: reasons.join(". ") }
-  })
-}
+const staffBridges = (city: Pick<City, "spots" | "bridges">, runs: Pick<StormRuns, "bridges">) =>
+  bridgeRows(city, runs.bridges, true).map(({ name, nameHi, verdict }) => ({
+    name,
+    nameHi,
+    gainsTraffic: verdict.match !== "Miss",
+    reportedJammed: verdict.match !== "Not reported",
+  }))

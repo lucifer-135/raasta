@@ -1,77 +1,93 @@
 import { useId, type ReactNode } from "react"
+import type { Language } from "../ask/question"
 import { describeWater } from "../report/describe"
+import { dayInWords } from "../story/dates"
+import { BRIDGE_STORM } from "../story/scenarios"
 import type { DutySheetData } from "./dutyContent"
+import { DUTY_WORDS } from "./dutyWords"
 import { Overlay } from "./Overlay"
 
 // With this many added reports the sheet still prints on one page.
 const MOST_ADDED = 6
 
-type Props = { stormTitle: string; stormTotal: number; sheet: DutySheetData; onClose: () => void }
+type Props = {
+  stormId: string
+  stormTotal: number
+  sheet: DutySheetData
+  language: Language
+  onLanguage: (language: Language) => void
+  onClose: () => void
+}
 
 /** One page for the zonal engineer and the traffic police. The rest of the app is hidden in print. */
-export function DutySheet({ stormTitle, stormTotal, sheet, onClose }: Props) {
+export function DutySheet({ stormId, stormTotal, sheet, language, onLanguage, onClose }: Props) {
   const { pumpFirst, pumpNext, staffBridges, added, sources } = sheet
+  const words = DUTY_WORDS[language]
+  const day = (id: string) => dayInWords(id, language)
+  // The other script stands below each name, because staff and maps do not always use the same one.
+  const names = (en: string, hi: string) => (language === "hi" ? { main: hi, below: en } : { main: en, below: hi })
+  const other = language === "hi" ? "en" : "hi"
   return (
     <Overlay
       onClose={onClose}
       tools={
-        <button type="button" className="fix" onClick={() => window.print()}>
-          Print
-        </button>
+        <>
+          <button type="button" className="fix" onClick={() => window.print()}>
+            Print
+          </button>
+          <button type="button" lang={other} onClick={() => onLanguage(other)}>
+            {other === "hi" ? "हिंदी में" : "In English"}
+          </button>
+        </>
       }
     >
-      <article aria-labelledby="duty-title" className="sheet">
+      <article aria-labelledby="duty-title" className="sheet" lang={language}>
         <header>
           <div>
-            <h1 id="duty-title">Duty sheet</h1>
-            <p>For a storm like {stormTitle}, Kanpur</p>
+            <h1 id="duty-title">{words.title}</h1>
+            <p>{words.forStorm(day(stormId))}</p>
           </div>
-          <p className="notice">Planning model, not a flood warning.</p>
+          <p className="notice">{words.notice}</p>
         </header>
 
-        <Section title="Pump first">
+        <Section title={words.pumpFirst}>
           {pumpFirst ? (
             <>
               <p className="first">
-                {pumpFirst.nameEn} <span lang="hi">{pumpFirst.nameHi}</span>
+                {names(pumpFirst.nameEn, pumpFirst.nameHi).main}{" "}
+                <span lang={other}>{names(pumpFirst.nameEn, pumpFirst.nameHi).below}</span>
               </p>
-              <p>
-                Keeping this place open saves the city more travel time than any other single place, in all four traffic
-                settings of the model. It flooded in {pumpFirst.stormCount} of the {stormTotal} storms.
-              </p>
+              <p>{words.pumpReason(pumpFirst.stormCount, stormTotal)}</p>
             </>
           ) : (
-            <p>
-              Too close to call. The four traffic settings put different places first, so work from the list of places
-              that flood most often.
-            </p>
+            <p>{words.undecided}</p>
           )}
         </Section>
 
         <div className="columns">
-          <Section title={`Flooded most often in the ${stormTotal === 5 ? "five" : stormTotal} storms`}>
+          <Section title={words.often(stormTotal)}>
             <ul className="tasks">
               {pumpNext.map((spot) => (
                 <li key={spot.nameEn}>
                   <span>
-                    {spot.nameEn}
-                    <span lang="hi">{spot.nameHi}</span>
+                    {names(spot.nameEn, spot.nameHi).main}
+                    <span lang={other}>{names(spot.nameEn, spot.nameHi).below}</span>
                   </span>
-                  <span className="count">
-                    {spot.stormCount} of {stormTotal}
-                  </span>
+                  <span className="count">{words.count(spot.stormCount, stormTotal)}</span>
                 </li>
               ))}
             </ul>
-            <p className="rule">A count of news reports in 2025, not a ranking by the model.</p>
+            <p className="rule">{words.countNote}</p>
           </Section>
-          <Section title="Bridges that need traffic staff">
+          <Section title={words.staff}>
             <ul className="tasks">
-              {staffBridges.map((bridge) => (
-                <li key={bridge.name}>
+              {staffBridges.map(({ name, nameHi, gainsTraffic, reportedJammed }) => (
+                <li key={name}>
                   <span>
-                    {bridge.name}
-                    <span>{bridge.reason}.</span>
+                    {language === "hi" ? nameHi : name}
+                    <span>
+                      {gainsTraffic && words.gains} {reportedJammed && words.jammed(day(BRIDGE_STORM))}
+                    </span>
                   </span>
                 </li>
               ))}
@@ -80,35 +96,28 @@ export function DutySheet({ stormTitle, stormTotal, sheet, onClose }: Props) {
         </div>
 
         {added.length > 0 && (
-          <Section title="Reports added by hand">
+          <Section title={words.added}>
             <ul className="tasks">
               {added.slice(-MOST_ADDED).map((report, i) => (
                 <li key={i}>
                   <span>{report.place}</span>
-                  <span className="count">{describeWater(report)}</span>
+                  <span className="count">{describeWater(report, language)}</span>
                 </li>
               ))}
             </ul>
-            {added.length > MOST_ADDED && (
-              <p className="rule">
-                {added.length - MOST_ADDED} more {added.length - MOST_ADDED === 1 ? "report is" : "reports are"} in your
-                list on screen.
-              </p>
-            )}
+            {added.length > MOST_ADDED && <p className="rule">{words.more(added.length - MOST_ADDED)}</p>}
           </Section>
         )}
 
-        <Section title="Sources">
+        <Section title={words.sources}>
           <ul className="sources">
-            {sources.map(({ storm, url }) => (
+            {sources.map(({ stormId: id, url }) => (
               <li key={url}>
-                {storm}: <a href={url}>{url.replace(/^https:\/\/(www\.)?/, "")}</a>
+                {day(id)}: <a href={url}>{url.replace(/^https:\/\/(www\.)?/, "")}</a>
               </li>
             ))}
           </ul>
-          <p className="rule">
-            Roads © OpenStreetMap contributors. Made with Raasta, a student project. Not issued by Kanpur Nagar Nigam.
-          </p>
+          <p className="rule">{words.credit}</p>
         </Section>
       </article>
     </Overlay>

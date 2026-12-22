@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import type { Answer } from "./ask/answer"
+import type { Language } from "./ask/question"
 import { loadBuildings, loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
@@ -36,6 +37,7 @@ export default function App() {
   const canDrawMap = useMemo(hasWebGL2, [mapBuild])
   const reporting = story.view === "report"
   const draftAt = useMemo(() => (city && reporting ? locationPoint(city, location) : null), [city, reporting, location])
+  const [sheetLanguage, setSheetLanguage] = useState<Language>("en")
   const [lookAt, setLookAt] = useState<[number, number] | null>(null)
   const openedFrom = useRef<HTMLElement | null>(null)
   const questionInput = useRef<HTMLInputElement>(null)
@@ -44,10 +46,11 @@ export default function App() {
     // The button that was pressed disappears with its page, so the keyboard goes back to where it came from.
     openedFrom.current?.focus()
   }
-  const showAnswer = ({ stormId, view, at }: Answer) => {
+  const showAnswer = ({ language, stormId, view, at }: Answer) => {
     if (stormId && stormId !== story.stormId) dispatch({ type: "chooseStorm", stormId })
     if (stormId && view === "map") dispatch({ type: "play" })
     else if (view) dispatch({ type: "show", view })
+    if (view === "duty") setSheetLanguage(language)
     openedFrom.current = questionInput.current
     // A copy, so that asking about the same place again moves the map back to it.
     if (at) setLookAt([...at])
@@ -179,9 +182,11 @@ export default function App() {
         {stage}
         {story.view === "duty" && city && storm && shownRuns && (
           <DutySheet
-            stormTitle={storm.title}
+            stormId={storm.id}
             stormTotal={city.storms.length}
             sheet={buildDutySheet(city, shownRuns, added)}
+            language={sheetLanguage}
+            onLanguage={setSheetLanguage}
             onClose={closeView}
           />
         )}
