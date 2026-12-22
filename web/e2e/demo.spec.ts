@@ -7,11 +7,12 @@ const checks: StoredCheck[] = JSON.parse(readFileSync("public/data/checks.json",
 const NOTICE = "Planning model, not a flood warning."
 const CONTROLS = "button, select, input, textarea, a[href], canvas[tabindex]"
 
-/** Blocks everything that is not this computer and lists what was asked for. */
+/** Blocks everything that is not the address under test and lists what was asked for. */
 async function goOffline(page: Page): Promise<string[]> {
+  const own = new URL(test.info().project.use.baseURL!).hostname
   const asked: string[] = []
   await page.context().route(
-    (url) => url.protocol.startsWith("http") && url.hostname !== "localhost",
+    (url) => url.protocol.startsWith("http") && url.hostname !== own,
     (route) => {
       asked.push(route.request().url())
       return route.abort()
