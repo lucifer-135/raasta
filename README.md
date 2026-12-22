@@ -153,3 +153,7 @@ You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
 - Tests: [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) and [pytest](https://pytest.org/).
 
 Other projects have looked at related questions. [BaadhDrishti](https://builder.aws.com/content/3KY89U51xxhZcBmo0v9XJ4cOi4o/which-villages-lost-every-road-to-a-hospital-building-baadhdrishti-on-aws) finds settlements cut off from hospitals after a flood, and researchers have studied how flooding disrupts traffic in [Newcastle](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4892443/).
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The map and population data keep their own licences, listed under "Data and credits". This includes the files in `web/public/data/` that are calculated from them.
