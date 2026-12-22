@@ -91,7 +91,8 @@ function leadText(storm: Storm, played: boolean, juhiOnly: boolean): string {
   if (juhiOnly) return "Only the Juhi Khalwa underpass is closed. The moving lines show where its traffic goes instead."
   const closed = storm.reports.filter((report) => report.closed).length
   const places = (count: number) => `${count} ${count === 1 ? "place" : "places"}`
-  return `${places(closed)} closed and ${places(storm.reports.length - closed)} slowed, as the news reported them.`
+  const slowed = `${places(storm.reports.length - closed)} slowed`
+  return `${closed > 0 ? `${places(closed)} closed and ` : ""}${slowed}, as the news reported them.`
 }
 
 const SHORT_LIST = 6

@@ -88,7 +88,15 @@ export function ReportBox({ city, canPick, location, onLocation, added, onAdd, o
     else setMessage("The sample photo could not be loaded.")
   }
 
+  /** The details on screen belong to the report before, so they go when another one takes its place. */
+  const forgetDetails = () => {
+    setDraft(null)
+    setMessage("")
+    onLocation({ kind: "none" })
+  }
+
   const fillExample = (example: SavedExample) => {
+    forgetDetails()
     setPhoto(null)
     setText(example.report)
   }
@@ -166,6 +174,7 @@ export function ReportBox({ city, canPick, location, onLocation, added, onAdd, o
           maxLength={MAX_REPORT_LENGTH}
           value={text}
           disabled={reading === "photo"}
+          onPaste={forgetDetails}
           onChange={(event) => setText(event.target.value)}
         />
         <button type="submit" className="fix" disabled={reading !== null || !text.trim()}>
