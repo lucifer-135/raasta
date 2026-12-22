@@ -10,6 +10,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/anek-devanagari": "^5.3.1",
     "maplibre-gl": "^6.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

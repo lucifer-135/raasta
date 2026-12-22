@@ -162,8 +162,10 @@ const curtainFragment = /* glsl */ `
   varying float vUp;
   varying vec3 vColour;
   void main() {
-    float alpha = pow(1.0 - vUp, 1.6) * 0.75 * uGrow * (1.0 - 0.5 * vHaze);
-    gl_FragColor = vec4(vColour, alpha);
+    // Bright where it leaves the ground, then a thin veil that does not hide the city behind it.
+    float foot = 1.0 - smoothstep(0.0, 0.05, vUp);
+    float alpha = (pow(1.0 - vUp, 2.2) * 0.5 + foot * 0.45) * uGrow * (1.0 - 0.5 * vHaze);
+    gl_FragColor = vec4(mix(vColour, vec3(1.0), foot * 0.35), alpha);
   }
 `
 

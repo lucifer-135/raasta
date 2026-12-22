@@ -22,11 +22,17 @@ function contrast(a: string, b: string): number {
 }
 
 test("text colours are readable on their backgrounds", () => {
-  for (const text of [PALETTE.ink, PALETTE.closedText, PALETTE.slowedText, PALETTE.action]) {
-    expect(contrast(text, PALETTE.paper)).toBeGreaterThanOrEqual(4.5)
-  }
-  expect(contrast(PALETTE.paper, PALETTE.frame)).toBeGreaterThanOrEqual(4.5)
-  expect(contrast(PALETTE.paper, PALETTE.action)).toBeGreaterThanOrEqual(4.5)
+  const pairs = [
+    ...[PALETTE.ink, PALETTE.closedText, PALETTE.slowedText].map((text) => [text, PALETTE.paper]),
+    ...[PALETTE.text, PALETTE.muted, PALETTE.closedLight, PALETTE.slowed, PALETTE.planned, PALETTE.traffic].flatMap(
+      (text) => [PALETTE.frame, PALETTE.panel, PALETTE.raised].map((ground) => [text, ground]),
+    ),
+    [PALETTE.ink, PALETTE.traffic],
+    ["#ffffff", PALETTE.closedText],
+    ["#ffffff", PALETTE.fixed],
+  ]
+  const faint = pairs.filter(([text, ground]) => contrast(text, ground) < 4.5)
+  expect(faint).toEqual([])
 })
 
 test("roads that matter stand out from the ground", () => {

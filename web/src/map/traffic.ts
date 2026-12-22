@@ -11,7 +11,7 @@ export const POINTS_PER_TRIP = 32
 export const DRAWN_POINTS = 200
 // Screen sizes, turned into metres for the current zoom each frame.
 const HALF_WIDTH_PX = 1.5
-const GLOW_PX = 4.5
+const GLOW_PX = 3.8
 const GAP_PX = 46
 const SPEED_PX_PER_S = 42
 
@@ -77,7 +77,7 @@ const fragmentShader = /* glsl */ `
     float light = behind < 0.62 ? pow(behind / 0.62, 1.8) : 0.0;
     float from = abs(vSide);
     float core = 1.0 - smoothstep(${(HALF_WIDTH_PX - 0.6).toFixed(1)}, ${(HALF_WIDTH_PX + 0.7).toFixed(1)}, from);
-    float halo = exp(-from * from / 6.0) * (1.0 - smoothstep(3.0, ${GLOW_PX.toFixed(1)}, from));
+    float halo = exp(-from * from / 5.0) * (1.0 - smoothstep(2.5, ${GLOW_PX.toFixed(1)}, from));
     // The glow is a deeper yellow than the light, so many streams on one road never wash out to white.
     vec3 colour = mix(uGlow, mix(uColour, vec3(1.0), smoothstep(0.7, 1.0, light) * 0.6), core);
     float strength = max(core * (0.14 + 0.86 * light), halo * light * 0.34);

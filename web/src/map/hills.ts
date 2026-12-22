@@ -4,6 +4,7 @@ import {
   DataTexture,
   DoubleSide,
   FloatType,
+  Mesh,
   NearestFilter,
   Object3D,
   RedFormat,
@@ -15,6 +16,7 @@ import {
 import type { City } from "../data/types"
 import { drawnColour } from "./colour"
 import { toScene } from "./geometry"
+import { LAND_GLSL, type Land } from "./land"
 import { PALETTE } from "./style"
 import { disposeTiles, tiled } from "./tiles"
 import { WATER_GLSL, type Water } from "./water"
@@ -26,6 +28,8 @@ export const METRES_PER_MINUTE = 125
  * cells would tower out of view over the real delays around them. The map key states the cap.
  */
 export const MAX_MINUTES = 15
+
+const LINES_ORDER = 2.5 // under the roads
 
 type Grid = City["grid"]
 
@@ -140,7 +144,7 @@ export function heightAt(heights: Float32Array, shape: ReliefShape, x: number, y
 
 /** Uniforms that every material of the scene shares, so one change reaches all of them. */
 export type SharedUniforms = Record<
-  "uHeights" | "uShape" | "uSize" | "uRelief" | "uPixel" | "uCentreW" | "uHaze" | "uPlanned" | "uTime" | "uDpr" | "uView",
+  "uHeights" | "uShape" | "uSize" | "uRelief" | "uPixel" | "uCentreW" | "uHaze" | "uPlanned" | "uTime" | "uDpr" | "uView" | "uFlash",
   IUniform
 >
 
@@ -160,6 +164,7 @@ export function sharedUniforms(shape: ReliefShape): SharedUniforms {
     uTime: { value: 0 },
     uDpr: { value: 1 },
     uView: { value: new Vector2(1, 1) },
+    uFlash: { value: 0 },
   }
 }
 
@@ -171,6 +176,7 @@ export const GROUND_GLSL = /* glsl */ `
   uniform float uRelief; // hills shrink as the map zooms in, so the camera never ends up inside one
   uniform float uPixel; // ground metres covered by one screen pixel
   uniform float uCentreW;
+  uniform float uMetresPerMinute;
   varying float vHaze;
   float groundHeight(vec2 at) {
     vec2 g = (at - uShape.xy) / uShape.zw;
@@ -192,12 +198,31 @@ export const GROUND_GLSL = /* glsl */ `
 
 export const HAZE_GLSL = /* glsl */ `
   uniform vec3 uHaze;
+  uniform float uFlash; // lightning
   varying float vHaze;
-  vec3 hazed(vec3 colour) { return mix(colour, uHaze, vHaze * 0.85); }
+  vec3 hazed(vec3 colour) { return mix(colour * (1.0 + 1.3 * uFlash), uHaze * (1.0 + 2.0 * uFlash), vHaze * 0.85) + uFlash * vec3(0.05, 0.08, 0.11); }
+`
+
+export const reliefUniforms = (): Record<"uLow" | "uHigh" | "uMetresPerMinute", IUniform> => ({
+  uLow: { value: drawnColour(PALETTE.delayLow) },
+  uHigh: { value: drawnColour(PALETTE.delayHigh) },
+  uMetresPerMinute: { value: METRES_PER_MINUTE },
+})
+
+/** Fragment code: `relief(base, minutes, light)` gives raised ground, and what stands on it, its colour. */
+export const RELIEF_GLSL = /* glsl */ `
+  uniform vec3 uLow;
+  uniform vec3 uHigh;
+  varying float vMinutes;
+  vec3 relief(vec3 base, float minutes, float light) {
+    vec3 colour = mix(base, uLow, smoothstep(0.1, 2.0, minutes));
+    return mix(colour, uHigh, smoothstep(2.0, 11.0, minutes)) * light;
+  }
 `
 
 const vertexShader = /* glsl */ `
   ${GROUND_GLSL}
+  uniform float uBias;
   varying float vMinutes;
   varying vec3 vNormal;
   varying vec2 vAt;
@@ -210,47 +235,66 @@ const vertexShader = /* glsl */ `
     float north = raw(c + ivec2(0, 1)) - raw(c - ivec2(0, 1));
     vNormal = normalize(vec3(-east / (2.0 * uShape.z), -north / (2.0 * uShape.w), 1.0));
     vAt = uShape.xy + position.xy * uShape.zw;
-    gl_Position = place(vec3(vAt, height * uRelief), 0.0);
+    gl_Position = place(vec3(vAt, height * uRelief), uBias);
+  }
+`
+
+const fragmentShader = /* glsl */ `
+  ${HAZE_GLSL}
+  ${WATER_GLSL}
+  ${LAND_GLSL}
+  ${RELIEF_GLSL}
+  uniform vec3 uGround;
+  uniform vec3 uPark;
+  uniform vec3 uRiver;
+  uniform vec3 uLit;
+  varying vec3 vNormal;
+  varying vec2 vAt;
+  void main() {
+    vec3 normal = normalize(vNormal);
+    float moon = 0.28 + 1.05 * max(dot(normal, normalize(vec3(-0.62, 0.42, 0.66))), 0.0);
+    float light = mix(1.0, moon, smoothstep(0.0, 0.5, vMinutes));
+    vec3 here = land(vAt);
+    float soft = max(uPixel, 6.0);
+    vec3 base = mix(uGround, uPark, smoothstep(-soft, soft, here.g));
+    vec3 colour = relief(base, vMinutes, light) + uLit * here.b * here.b * 0.07;
+    float wet = smoothstep(-soft, soft, here.r);
+    if (wet > 0.0) colour = mix(colour, river(uRiver, vAt, here.r, uLit), wet);
+    colour = flooded(colour, vAt);
+    gl_FragColor = vec4(hazed(colour), 1.0);
   }
 `
 
 // Each thin line is one more minute and each thick line is five, which gives the hills a scale.
-const fragmentShader = /* glsl */ `
+const linesShader = /* glsl */ `
   ${HAZE_GLSL}
-  ${WATER_GLSL}
-  uniform vec3 uGround;
-  uniform vec3 uLow;
-  uniform vec3 uHigh;
   uniform vec3 uContour;
   varying float vMinutes;
-  varying vec3 vNormal;
-  varying vec2 vAt;
   float line(float value, float pixels) {
     float distance = abs(fract(value - 0.5) - 0.5) / max(fwidth(value), 1e-5);
     return 1.0 - smoothstep(pixels * 0.5, pixels * 0.5 + 1.0, distance);
   }
   void main() {
-    vec3 normal = normalize(vNormal);
-    float light = 0.28 + 1.05 * max(dot(normal, normalize(vec3(-0.62, 0.42, 0.66))), 0.0);
-    vec3 colour = mix(uGround, uLow, smoothstep(0.1, 2.0, vMinutes));
-    colour = mix(colour, uHigh, smoothstep(2.0, 11.0, vMinutes));
-    colour *= mix(1.0, light, smoothstep(0.0, 0.5, vMinutes));
-    float rising = smoothstep(0.5, 0.9, vMinutes);
-    float contour = max(line(vMinutes, 0.6) * 0.45, line(vMinutes / 5.0, 2.2) * step(2.5, vMinutes));
-    colour = flooded(mix(colour, uContour, contour * rising), vAt);
-    gl_FragColor = vec4(hazed(colour), 1.0);
+    float contour = max(line(vMinutes, 0.5) * 0.34, line(vMinutes / 5.0, 1.8) * step(2.5, vMinutes) * 0.85);
+    float strength = contour * smoothstep(0.5, 0.9, vMinutes) * (1.0 - 0.8 * vHaze);
+    if (strength < 0.01) discard;
+    gl_FragColor = vec4(uContour, strength);
   }
 `
 
 /** The ground of the whole scene. It is flat on a dry day and rises where the flood adds delay. */
 export class DelayGround {
   readonly mesh = new Object3D()
+  /** The lines of equal delay. They are drawn after the buildings, which would cut them into pieces. */
+  readonly lines = new Object3D()
   private readonly material: ShaderMaterial
+  private readonly lineMaterial: ShaderMaterial
 
   constructor(
     shape: ReliefShape,
     private readonly shared: SharedUniforms,
     water: Water,
+    land: Land,
   ) {
     const { cols, rows } = shape
     const position = new Float32Array(cols * rows * 3)
@@ -269,31 +313,55 @@ export class DelayGround {
       uniforms: {
         ...shared,
         ...water.uniforms,
+        ...land.uniforms,
+        ...reliefUniforms(),
         uGround: { value: drawnColour(PALETTE.ground) },
-        uLow: { value: drawnColour(PALETTE.delayLow) },
-        uHigh: { value: drawnColour(PALETTE.delayHigh) },
-        uContour: { value: drawnColour(PALETTE.contour) },
+        uPark: { value: drawnColour(PALETTE.park) },
+        uRiver: { value: drawnColour(PALETTE.river) },
+        uLit: { value: drawnColour(PALETTE.home) },
+        uBias: { value: 0 },
       },
       vertexShader,
       fragmentShader,
+      side: DoubleSide,
+    })
+    this.lineMaterial = new ShaderMaterial({
+      uniforms: {
+        ...shared,
+        uMetresPerMinute: { value: METRES_PER_MINUTE },
+        uContour: { value: drawnColour(PALETTE.contour) },
+        uBias: { value: 0.012 },
+      },
+      vertexShader,
+      fragmentShader: linesShader,
+      transparent: true,
+      depthWrite: false,
       side: DoubleSide,
     })
     const toScene = (col: number, row: number): [number, number] => [
       shape.west + col * shape.stepX,
       shape.south + row * shape.stepY,
     ]
-    for (const tile of tiled(geometry, this.material, 0, toScene)) this.mesh.add(tile)
+    for (const tile of tiled(geometry, this.material, 0, toScene)) {
+      this.mesh.add(tile)
+      const lines = new Mesh(tile.geometry, this.lineMaterial)
+      lines.renderOrder = LINES_ORDER
+      this.lines.add(lines)
+    }
   }
 
   setHeights(heights: Float32Array): void {
     const texture = this.shared.uHeights.value as DataTexture
     ;(texture.image.data as Float32Array).set(heights)
     texture.needsUpdate = true
+    this.lines.visible = heights.some((height) => height > METRES_PER_MINUTE / 2)
   }
 
   dispose(): void {
     disposeTiles(this.mesh)
+    this.lines.clear()
     this.material.dispose()
+    this.lineMaterial.dispose()
     ;(this.shared.uHeights.value as DataTexture).dispose()
   }
 }

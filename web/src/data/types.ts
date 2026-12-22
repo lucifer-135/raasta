@@ -30,6 +30,8 @@ export type City = {
   /** One point for every `peoplePerLight` people, in the 100 m cell where they live. */
   homes: { peoplePerLight: number; at: number[] }
   grid: { west: number; south: number; cellM: number; cols: number; rows: number }
+  /** Where the picture ground.png lies. */
+  ground: { west: number; south: number; cellM: number; cols: number; rows: number }
   bridges: Bridge[]
   spots: Spot[]
   storms: Storm[]

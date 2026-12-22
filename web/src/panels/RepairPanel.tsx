@@ -27,7 +27,9 @@ function Figure({ label, name, minutes }: { label: string; name: string; minutes
   return (
     <div data-figure={name}>
       <dt>{label}</dt>
-      <dd>{minutes.toFixed(1)} min</dd>
+      <dd>
+        {minutes.toFixed(1)} <small>min</small>
+      </dd>
     </div>
   )
 }

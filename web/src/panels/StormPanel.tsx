@@ -1,4 +1,4 @@
-import type { Dispatch } from "react"
+import { useState, type Dispatch } from "react"
 import type { City, Report, Storm, StormRuns } from "../data/types"
 import { BRIDGE_STORM, JUHI_ONLY } from "../story/scenarios"
 import type { Story, StoryAction } from "../story/story"
@@ -61,6 +61,7 @@ export function StormPanel({ city, storm, story, runs, underpassRuns, dispatch }
       )}
       <h2>Roads reported under water</h2>
       <ReportList
+        key={storm.id}
         city={city}
         reports={storm.reports}
         story={story}
@@ -72,7 +73,8 @@ export function StormPanel({ city, storm, story, runs, underpassRuns, dispatch }
         reported roads are slowed to 5 km/h.
       </p>
       <p className="credit">
-        Roads © OpenStreetMap contributors, downloaded {city.osmTime.slice(0, 10)}. Population: WorldPop 2020 (CC BY 4.0).
+        Roads © OpenStreetMap contributors, downloaded {city.osmTime.slice(0, 10)}. Buildings: Google Open Buildings 2.5D Temporal,
+        2023. Population: WorldPop 2020. Both CC BY 4.0.
       </p>
     </section>
   )
@@ -89,6 +91,8 @@ function leadText(storm: Storm, played: boolean, juhiOnly: boolean): string {
   return `${places(closed)} closed and ${places(storm.reports.length - closed)} slowed, as the news reported them.`
 }
 
+const SHORT_LIST = 6
+
 type ReportListProps = {
   city: City
   reports: Report[]
@@ -99,27 +103,37 @@ type ReportListProps = {
 
 function ReportList({ city, reports, story, canFix, dispatch }: ReportListProps) {
   const spots = new Map(city.spots.map((spot) => [spot.id, spot]))
+  const [showAll, setShowAll] = useState(false)
   const closedFirst = [...reports].sort((a, b) => Number(b.closed) - Number(a.closed))
+  // A place that was just fixed stays in the short list, or its Undo button would be hard to find again.
+  const shown = closedFirst.filter((report, i) => showAll || i < SHORT_LIST || report.spotId === story.fixedSpotId)
   return (
-    <ul className="reports">
-      {closedFirst.map((report) => {
-        const spot = spots.get(report.spotId)
-        if (!spot) return null
-        const fixed = story.fixedSpotId === spot.id
-        return (
-          <li key={report.spotId} data-state={fixed ? "fixed" : report.closed ? "closed" : "slowed"}>
-            <span className="state">{fixed ? "Fixed" : report.closed ? "Closed" : "Slowed"}</span>
-            <span className="name">
-              {spot.nameEn}
-              <span lang="hi">{spot.nameHi}</span>
-              {canFix(spot.id) && <FixButton spotId={spot.id} fixed={fixed} dispatch={dispatch} quiet />}
-            </span>
-            <a href={report.sourceUrl} target="_blank" rel="noreferrer">
-              Source
-            </a>
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <ul className="reports">
+        {shown.map((report) => {
+          const spot = spots.get(report.spotId)
+          if (!spot) return null
+          const fixed = story.fixedSpotId === spot.id
+          return (
+            <li key={report.spotId} data-state={fixed ? "fixed" : report.closed ? "closed" : "slowed"}>
+              <span className="state">{fixed ? "Fixed" : report.closed ? "Closed" : "Slowed"}</span>
+              <span className="name">
+                {spot.nameEn}
+                <span lang="hi">{spot.nameHi}</span>
+                {canFix(spot.id) && <FixButton spotId={spot.id} fixed={fixed} dispatch={dispatch} quiet />}
+              </span>
+              <a href={report.sourceUrl} target="_blank" rel="noreferrer">
+                Source
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+      {closedFirst.length > SHORT_LIST && (
+        <button type="button" className="fix quiet" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? "Show fewer places" : `Show all ${closedFirst.length} places`}
+        </button>
+      )}
+    </>
   )
 }

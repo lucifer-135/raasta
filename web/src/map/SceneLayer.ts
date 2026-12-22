@@ -3,6 +3,7 @@ import { Camera, Matrix4, Mesh, PlaneGeometry, Scene, ShaderMaterial, type Objec
 import type { City, Report, RunData } from "../data/types"
 import { Blend } from "../story/blend"
 import { PLANNED_BRIDGE_SPOT, findDecks, liftAt, plannedDeck, type Deck } from "./bridges"
+import { Buildings } from "./buildings"
 import { drawnColour } from "./colour"
 import { MERCATOR_PER_METRE, ORIGIN, ORIGIN_MERCATOR, pathToScene, subdivide, toMetres, toScene } from "./geometry"
 import {
@@ -16,7 +17,9 @@ import {
   type ReliefShape,
   type SharedUniforms,
 } from "./hills"
-import { HomeLights, Rain } from "./night"
+import { Land } from "./land"
+import { flashAt, HomeLights, Rain } from "./night"
+import { Pace } from "./pace"
 import { Ribbons } from "./ribbons"
 import { Beams, FloodCurtains, type Curtain } from "./solids"
 import { PALETTE } from "./style"
@@ -29,10 +32,12 @@ const EARTH_CIRCUMFERENCE_M = 40_075_016.686
 const LINE_STEP_M = 80
 // Closer than this, hills keep their size on screen instead of growing around the camera.
 const RELIEF_ZOOM = 13.5
+// From further away the small streets are finer than a pixel and only cost time.
+const STREETS_FROM_ZOOM = 12.4
 // Sizes on screen, so the railway and its bridges stay visible at every zoom. They are far taller
 // than life when the map is zoomed out, which the map key says.
 const DECK_PX = 26
-const RAIL_PX = 4
+const RAIL_PX = 3
 const DECK_THICK_PX = 5
 const CLOSED_PX = 130
 const SLOWED_PX = 20
@@ -77,8 +82,12 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly closed: Ribbons
   private readonly slowed: Ribbons
   private readonly water: Water
+  private readonly land: Land
+  private readonly buildings: Buildings
+  private readonly streets: Ribbons
   private readonly rain: Rain
   private raining = false
+  private stormStart = -Infinity
   private readonly parts: { mesh: Object3D; dispose(): void }[]
   private readonly widths: { part: { setWidth(pixels: number): void }; far: number; near: number }[]
   private readonly heights: Blend
@@ -89,9 +98,11 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly blendMs: number
   private needsUpdate = true
   private covered = false
+  private pace = new Pace(1)
 
   constructor(
     private readonly city: City,
+    buildings: ArrayBuffer,
     private readonly reducedMotion: boolean,
   ) {
     // With reduced motion the picture changes at once and the lights stand still.
@@ -111,12 +122,14 @@ export class SceneLayer implements CustomLayerInterface {
     const deck = this.deckHeight
     const planned = shared.uPlanned
     const onGround = (path: number[]) => ({ points: subdivide(pathToScene(path), LINE_STEP_M) })
+    this.land = new Land(city.ground, () => this.repaint())
     this.water = new Water(this.shape, this.floodGrowth)
-    this.ground = new DelayGround(this.shape, shared, this.water)
+    this.ground = new DelayGround(this.shape, shared, this.water, this.land)
+    this.buildings = new Buildings(buildings, shared, this.land)
     this.rain = new Rain(shared)
     const homes = new HomeLights(city.homes, shared)
     const river = new Ribbons(city.river.map(onGround), shared, { colour: PALETTE.river, bias: 0.006, deck, flows: true }, 2)
-    const streets = new Ribbons(city.streets.map(onGround), shared, { colour: PALETTE.street, bias: 0.008, deck }, 3)
+    const streets = new Ribbons(city.streets.map(onGround), shared, { colour: PALETTE.street, lamplit: this.land, bias: 0.008, deck }, 3)
     const roads = new Ribbons(
       city.roads.map((road) => ({ ...onGround(road.path), width: ROAD_WIDTH[road.cls] ?? 0.8 })),
       shared,
@@ -138,6 +151,8 @@ export class SceneLayer implements CustomLayerInterface {
       bottomPx: -DECK_THICK_PX,
       deck,
     })
+    // Without a shadow a raised deck looks like a line painted on the ground.
+    const shadows = new Ribbons(this.decks.map(({ points }) => ({ points })), shared, { colour: PALETTE.shadow, opacity: 0.6, bias: 0.009, deck }, 4)
     const bridgeRoads = new Ribbons(this.decks, shared, { colour: PALETTE.road, bias: 0.012, deck }, 6)
     const plannedBridge = new Beams([this.planned], shared, {
       colour: PALETTE.planned,
@@ -147,14 +162,17 @@ export class SceneLayer implements CustomLayerInterface {
       rise: planned,
     })
     this.curtains = new FloodCurtains(shared, this.floodGrowth)
+    this.streets = streets
     this.parts = [
       new FarGround(shared),
       this.ground,
+      this.buildings,
       river,
       streets,
       roads,
       this.slowed,
       this.closed,
+      shadows,
       rail,
       bridges,
       bridgeRoads,
@@ -165,17 +183,19 @@ export class SceneLayer implements CustomLayerInterface {
     ]
     this.widths = [
       { part: river, far: 3, near: 60 },
-      { part: homes, far: 2.2, near: 26 },
+      { part: homes, far: 1.1, near: 10 },
       { part: streets, far: 0.35, near: 5 },
       { part: roads, far: 1, near: 9 },
       { part: bridgeRoads, far: 1.6, near: 10 },
       { part: this.slowed, far: 1.6, near: 11 },
       { part: this.closed, far: 6, near: 26 },
-      { part: rail, far: 2.2, near: 10 },
+      { part: rail, far: 1.8, near: 7 },
       { part: bridges, far: 5, near: 20 },
+      { part: shadows, far: 4, near: 30 },
       { part: plannedBridge, far: 7, near: 24 },
     ]
     for (const part of this.parts) this.scene.add(part.mesh)
+    this.scene.add(this.ground.lines)
     this.plannedMesh = plannedBridge.mesh
   }
 
@@ -219,7 +239,9 @@ export class SceneLayer implements CustomLayerInterface {
       })
       lines[state].push(...spot.lines.map((path) => ({ points: subdivide(pathToScene(path), LINE_STEP_M) })))
     }
-    this.raining = raining && !this.reducedMotion
+    const willRain = raining && !this.reducedMotion
+    if (willRain && !this.raining) this.stormStart = performance.now()
+    this.raining = willRain
     this.curtains.setCurtains(curtains)
     // The old water stays where it was while it drains away.
     if (outlines.length > 0) this.water.setOutlines(outlines)
@@ -254,6 +276,7 @@ export class SceneLayer implements CustomLayerInterface {
 
   onAdd(map: MapLibreMap, gl: WebGL2RenderingContext): void {
     this.map = map
+    this.pace = new Pace(map.getPixelRatio())
     this.renderer = new WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true })
     this.renderer.autoClear = false
     // Builds the shaders of hidden parts too, so that the picture does not stop when a storm starts.
@@ -263,6 +286,7 @@ export class SceneLayer implements CustomLayerInterface {
   onRemove(): void {
     for (const part of this.parts) part.dispose()
     this.water.dispose()
+    this.land.dispose()
     this.traffic?.dispose()
     this.renderer?.dispose()
     this.renderer = null
@@ -284,6 +308,7 @@ export class SceneLayer implements CustomLayerInterface {
       // One more update after the blend ends, so the final values are drawn exactly.
       this.needsUpdate = blending
     }
+    this.shared.uFlash.value = this.raining ? flashAt((now - this.stormStart) / 1000) : 0
     this.shared.uTime.value = this.reducedMotion ? 0 : (now / 1000) % 3600
     this.traffic?.setTime(this.reducedMotion ? 0 : now / 1000)
     this.camera.projectionMatrix.fromArray(options.defaultProjectionData.mainMatrix).multiply(this.model)
@@ -291,6 +316,7 @@ export class SceneLayer implements CustomLayerInterface {
     const zoom = this.map.getZoom()
     const pixel = metresPerPixel(zoom)
     this.shared.uPixel.value = pixel
+    this.buildings.setPixel(pixel)
     this.shared.uDpr.value = this.map.getPixelRatio()
     const { clientWidth, clientHeight } = this.map.getCanvas()
     this.shared.uView.value.set(clientWidth, clientHeight)
@@ -299,12 +325,17 @@ export class SceneLayer implements CustomLayerInterface {
     const centre = this.map.getCenter()
     const [x, y] = toScene(...toMetres(centre.lng, centre.lat))
     this.shared.uCentreW.value = new Vector4(x, y, 0, 1).applyMatrix4(this.camera.projectionMatrix).w
+    this.streets.mesh.visible = zoom > STREETS_FROM_ZOOM
     for (const { part, far, near } of this.widths) part.setWidth(widthAt(zoom, far, near))
 
     this.renderer.resetState()
     this.renderer.clearDepth()
     this.renderer.render(this.scene, this.camera)
-    if (!this.covered && (blending || !this.reducedMotion)) this.map.triggerRepaint()
+    if (this.covered || (!blending && this.reducedMotion)) return
+    const ratio = this.pace.frame(now)
+    // Not from inside a frame: the map changes the size of the canvas it is drawing on.
+    if (ratio !== null) setTimeout(() => this.map?.setPixelRatio(ratio))
+    this.map.triggerRepaint()
   }
 
   private move(blend: Blend, values: Float32Array, instant: boolean): void {

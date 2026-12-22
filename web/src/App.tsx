@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
-import { loadCity, loadRuns } from "./data/load"
+import { loadBuildings, loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
 import { MapView } from "./map/MapView"
@@ -23,6 +23,7 @@ const PAGES: { view: Exclude<Story["view"], "map">; title: string }[] = [
 export default function App() {
   const [story, dispatch] = useReducer(storyReducer, initialStory)
   const [city, setCity] = useState<City | null>(null)
+  const [buildings, setBuildings] = useState<ArrayBuffer | null>(null)
   const [runs, setRuns] = useState<StormRuns | null>(null)
   const [underpassRuns, setUnderpassRuns] = useState<StormRuns | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -44,6 +45,7 @@ export default function App() {
   useEffect(() => {
     const fail = (error: Error) => setLoadError(error.message)
     loadCity().then(setCity, fail)
+    loadBuildings().then(setBuildings, fail)
     // The news comparison needs this run while a storm is on screen, so it is loaded beside it.
     loadRuns(JUHI_ONLY).then(setUnderpassRuns, fail)
   }, [])
@@ -80,11 +82,12 @@ export default function App() {
         listed beside it.
       </p>
     )
-  else if (city)
+  else if (city && buildings)
     stage = (
       <MapView
         key={mapBuild}
         city={city}
+        buildings={buildings}
         flooded={flooded}
         run={run}
         runKey={runKey}
@@ -104,41 +107,43 @@ export default function App() {
     <div className="app">
       <header className="bar">
         <p className="mark">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
           <span>Raasta</span>
           <span lang="hi">रास्ता</span>
-          <span className="place">Kanpur</span>
         </p>
-        <label className="picker">
-          Storm
-          <select
-            value={story.stormId}
-            disabled={!city}
-            onChange={(event) => dispatch({ type: "chooseStorm", stormId: event.target.value })}
-          >
-            <optgroup label="Storms in 2025">
-              {list
-                .filter((s) => s.id !== JUHI_ONLY)
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-            </optgroup>
-            {list.some((s) => s.id === JUHI_ONLY) && (
-              <optgroup label="One closure">
-                <option value={JUHI_ONLY}>Juhi Khalwa closed alone</option>
+        <div className="controls">
+          <label className="picker">
+            <span className="word">Storm</span>
+            <select
+              value={story.stormId}
+              disabled={!city}
+              onChange={(event) => dispatch({ type: "chooseStorm", stormId: event.target.value })}
+            >
+              <optgroup label="Storms in 2025">
+                {list
+                  .filter((s) => s.id !== JUHI_ONLY)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
               </optgroup>
-            )}
-          </select>
-        </label>
-        <button
-          className="play"
-          type="button"
-          disabled={!city}
-          onClick={() => dispatch({ type: story.phase === "normal" ? "play" : "reset" })}
-        >
-          {story.phase === "normal" ? playLabel : "Back to normal"}
-        </button>
+              {list.some((s) => s.id === JUHI_ONLY) && (
+                <optgroup label="One closure">
+                  <option value={JUHI_ONLY}>Juhi Khalwa closed alone</option>
+                </optgroup>
+              )}
+            </select>
+          </label>
+          <button
+            className={story.phase === "normal" ? "play" : "play back"}
+            type="button"
+            disabled={!city}
+            onClick={() => dispatch({ type: story.phase === "normal" ? "play" : "reset" })}
+          >
+            {story.phase === "normal" ? playLabel : "Back to normal"}
+          </button>
+        </div>
         <nav aria-label="Pages">
           {PAGES.map(({ view, title }) => (
             <button

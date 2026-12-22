@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type Material, 
 
 export const TILE_M = 2500
 // A little more than the highest hill. It is not taken from hills.ts, which uses this file itself.
-const HIGHEST_M = 2000
+export const HIGHEST_M = 2000
 // The shaders widen lines by a few pixels, which is this much ground when the map is zoomed out.
 const LINE_MARGIN_M = 150
 

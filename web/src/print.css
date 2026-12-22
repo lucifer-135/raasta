@@ -7,7 +7,7 @@
 @media print {
   :root {
     background: none;
-    font-size: 10.5pt;
+    font-size: 9.8pt;
   }
 
   .app:has(.overlay) {
@@ -30,9 +30,14 @@
   }
 
   .sheet {
-    max-width: none;
+    width: auto;
     margin: 0;
     padding: 0;
-    box-shadow: none;
+    line-height: 1.28;
+  }
+
+  /* Browsers leave coloured backgrounds off the paper. */
+  .sheet .notice {
+    border: 1.5px solid var(--ink);
   }
 }

@@ -11,6 +11,17 @@ test("after quick clicks the panel and the map both show the last choice", async
   await expect(map).toHaveAttribute("data-run", "2025-08-04/normal/none")
 })
 
+test("the panel lists a few flooded places first and the rest on request", async ({ page }) => {
+  await page.goto("/")
+  const places = page.locator(".reports li")
+  await expect(places).toHaveCount(6)
+  await expect(places.first()).toContainText("Juhi Khalwa underpass")
+  await page.getByRole("button", { name: "Show all 23 places" }).click()
+  await expect(places).toHaveCount(23)
+  await page.getByRole("button", { name: "Show fewer places" }).click()
+  await expect(places).toHaveCount(6)
+})
+
 test("Juhi Khalwa can be closed on its own", async ({ page }) => {
   await page.goto("/")
   await page.getByRole("combobox", { name: "Storm" }).selectOption("juhi-only")

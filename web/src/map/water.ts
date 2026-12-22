@@ -111,6 +111,17 @@ export const WATER_GLSL = /* glsl */ `
   uniform float uTime;
   uniform float uPixel;
   ${NOISE_GLSL}
+  // The river lies dark under the clouds, with slow bands of moonlight and brighter shallows.
+  vec3 river(vec3 colour, vec2 at, float shore, vec3 lamps) {
+    vec2 p = at / max(uPixel, 1.5);
+    float slow = noise(p * vec2(0.012, 0.03) + uTime * vec2(0.05, 0.03));
+    float ripple = noise(p * vec2(0.16, 0.55) + uTime * vec2(0.25, 0.5)) * noise(p * vec2(0.23, 0.4) - uTime * vec2(0.3, 0.2));
+    vec3 deep = colour * mix(0.46, 0.27, smoothstep(0.0, 160.0, shore)) * (0.8 + 0.5 * slow);
+    deep = mix(deep, uGlint, smoothstep(0.34, 0.8, ripple * (0.6 + 0.6 * slow)) * 0.3);
+    // The lamps of the bank stretch towards the middle of the river.
+    float streak = noise(vec2(at.x * 0.03 + at.y * 0.012, uTime * 0.6));
+    return deep + lamps * 0.32 * exp(-max(shore, 0.0) / 28.0) * streak;
+  }
   // A drop lands somewhere in each square of the water, and its ring widens and fades.
   float rings(vec2 p) {
     vec2 square = floor(p);

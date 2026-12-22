@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Object3D, ShaderMaterial, type IUniform } from "three"
+import { BufferAttribute, BufferGeometry, DoubleSide, Object3D, ShaderMaterial, Vector4, type IUniform } from "three"
 import { drawnColour } from "./colour"
 import { GROUND_GLSL, HAZE_GLSL, type SharedUniforms } from "./hills"
+import { LAND_GLSL, type Land } from "./land"
 import { PALETTE } from "./style"
 import { disposeTiles, tiled } from "./tiles"
 import { NOISE_GLSL } from "./water"
@@ -32,6 +33,8 @@ export function eachPoint(
 
 const ribbonVertex = /* glsl */ `
   ${GROUND_GLSL}
+  ${LAND_GLSL}
+  uniform float uLamplit;
   attribute vec2 aNormal;
   attribute vec3 aStyle; // side, width, lift
   uniform float uHalfWidth;
@@ -40,7 +43,9 @@ const ribbonVertex = /* glsl */ `
   uniform float uBias;
   varying float vSide;
   varying vec2 vAt;
+  varying float vLamps;
   void main() {
+    vLamps = uLamplit > 0.0 ? land(position.xy).b : 0.0;
     float halfWidth = max(uHalfWidth * aStyle.y, 0.5) + 0.7;
     vSide = aStyle.x * halfWidth;
     vec2 at = position.xy + aNormal * aStyle.x * halfWidth * uPixel;
@@ -58,11 +63,13 @@ const ribbonFragment = /* glsl */ `
   uniform vec3 uGlint;
   uniform float uFlows;
   uniform float uTime;
+  uniform vec3 uLamp;
   varying float vSide;
   varying vec2 vAt;
+  varying float vLamps;
   ${NOISE_GLSL}
   void main() {
-    vec3 colour = uColour;
+    vec3 colour = mix(uColour, uLamp, vLamps * 0.75);
     if (uFlows > 0.0) {
       float ripple = noise(vAt * vec2(0.05, 0.3) + uTime * vec2(0.3, 0.5)) * noise(vAt * vec2(0.09, 0.2) - uTime * vec2(0.4, 0.2));
       colour = mix(uColour * 0.9, uGlint, smoothstep(0.25, 0.65, ripple) * 0.6);
@@ -79,6 +86,8 @@ export type RibbonStyle = {
   bias?: number
   rise?: IUniform
   deck: IUniform
+  /** Colours the line by the street light the picture of the ground gives there. */
+  lamplit?: Land
   /** Draws moonlight on moving water. */
   flows?: boolean
 }
@@ -97,6 +106,9 @@ export class Ribbons {
     this.material = new ShaderMaterial({
       uniforms: {
         ...shared,
+        ...(style.lamplit?.uniforms ?? { uLand: { value: null }, uLandBox: { value: new Vector4() } }),
+        uLamplit: { value: style.lamplit ? 1 : 0 },
+        uLamp: { value: drawnColour(PALETTE.lamplit) },
         uColour: { value: drawnColour(style.colour) },
         uOpacity: { value: style.opacity ?? 1 },
         uGlint: { value: drawnColour(PALETTE.glint) },

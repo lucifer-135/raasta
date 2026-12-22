@@ -27,6 +27,7 @@ const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: r
 
 type Props = {
   city: City
+  buildings: ArrayBuffer
   flooded: Report[]
   run: RunData | null
   runKey: string
@@ -52,6 +53,7 @@ type Pin = { marker: Marker; at: [number, number]; shown: string }
  */
 export function MapView({
   city,
+  buildings,
   flooded,
   run,
   runKey,
@@ -68,6 +70,8 @@ export function MapView({
   const [ready, setReady] = useState<{ map: Map; layer: SceneLayer } | null>(null)
   const shownStorm = useRef<string | null>(null)
   const pins = useRef(new Set<Pin>())
+  // On a phone the open key would cover most of the map, and the zoom buttons would cover the labels.
+  const [startsOnPhone] = useState(() => window.innerWidth <= PHONE_WIDTH)
 
   useEffect(() => {
     if (!container.current) return
@@ -75,10 +79,12 @@ export function MapView({
       container: container.current,
       style: makeStyle(),
       center: START_CENTRE,
-      zoom: container.current.clientWidth < PHONE_WIDTH ? PHONE_START_ZOOM : START_ZOOM,
+      zoom: startsOnPhone ? PHONE_START_ZOOM : START_ZOOM,
       minZoom: 11,
       maxZoom: 17,
       maxPitch: 70,
+      // Phones have up to three times as many pixels as anyone can tell apart in a moving picture.
+      pixelRatio: Math.min(window.devicePixelRatio, 2),
       ...DRY_VIEW,
       maxBounds: [
         [80.17, 26.34],
@@ -88,13 +94,13 @@ export function MapView({
       canvasContextAttributes: { antialias: true },
     })
     created.addControl(new AttributionControl({ compact: false, customAttribution: ATTRIBUTION }), "bottom-right")
-    created.addControl(new NavigationControl({ visualizePitch: true }), "top-right")
+    created.addControl(new NavigationControl({ visualizePitch: true }), startsOnPhone ? "bottom-right" : "top-right")
     const showSlowedLabels = () =>
       container.current?.classList.toggle("zoomed-in", created.getZoom() >= SLOWED_LABEL_ZOOM)
     created.on("zoom", showSlowedLabels)
     created.on("webglcontextlost", onLost)
     created.on("load", () => {
-      const layer = new SceneLayer(city, prefersReducedMotion())
+      const layer = new SceneLayer(city, buildings, prefersReducedMotion())
       created.addLayer(layer)
       // MapLibre places labels on the flat map; this moves them up onto the hills and bridges.
       created.on("render", () => {
@@ -116,7 +122,7 @@ export function MapView({
       pins.current.clear()
       created.remove()
     }
-  }, [city, onLost])
+  }, [city, buildings, startsOnPhone, onLost])
 
   useEffect(() => {
     if (!ready || !run) return
@@ -155,6 +161,14 @@ export function MapView({
     return keepPins(pins.current, added)
   }, [ready, city, flooded, raining])
 
+  // The underpass is what the story is about, so it is named before the storm too.
+  const underpassOpen = !plannedBridge && !flooded.some((report) => report.spotId === PLANNED_BRIDGE_SPOT)
+  useEffect(() => {
+    const spot = city.spots.find((s) => s.id === PLANNED_BRIDGE_SPOT)
+    if (!ready || !underpassOpen || !spot) return
+    return keepPins(pins.current, [addPin(ready.map, "bridge-label underpass", middlePoint(spot.lines), spot.nameEn)])
+  }, [ready, city, underpassOpen])
+
   useEffect(() => {
     if (!ready) return
     const added = reports.map((report) => addPin(ready.map, "spot-label reported", report.at, report.place, "Reported"))
@@ -185,51 +199,54 @@ export function MapView({
   return (
     <>
       <div ref={container} className="map" aria-label="Map of Kanpur roads" role="region" />
-      <ul className="legend" aria-label="Map key">
-        {playing && (
-          <>
+      <details className="legend" open={!startsOnPhone}>
+        <summary>Map key</summary>
+        <ul aria-label="Map key">
+          {playing && (
+            <>
+              <li>
+                <span className="swatch closed" /> Closed road
+              </li>
+              <li>
+                <span className="swatch slowed" /> Slowed road
+              </li>
+              <li>
+                <span className="swatch water" /> Water: a reported place, not how far it spread
+              </li>
+            </>
+          )}
+          {plannedBridge && (
             <li>
-              <span className="swatch closed" /> Closed road
+              <span className="swatch planned" /> Planned bridge, roughly where it would stand
             </li>
-            <li>
-              <span className="swatch slowed" /> Slowed road
-            </li>
-            <li>
-              <span className="swatch water" /> Water: a reported place, not how far it spread
-            </li>
-          </>
-        )}
-        {plannedBridge && (
+          )}
           <li>
-            <span className="swatch planned" /> Planned bridge, roughly where it would stand
+            <span className="swatch traffic" /> Trips {playing ? "the flood sends" : "this flood would send"} another way
           </li>
-        )}
-        <li>
-          <span className="swatch traffic" /> Trips {playing ? "the flood sends" : "this flood would send"} another way
-        </li>
-        <li>
-          <span className="swatch home" />
-          <span>
-            <span className="detail">Homes: one light for every </span>
-            {city.homes.peoplePerLight} people
-          </span>
-        </li>
-        <li>
-          <span className="swatch rail" /> Railway and its bridges, drawn taller than they are
-        </li>
-        {playing && (
           <li>
-            <span className="swatch hill" />
+            <span className="swatch home" />
             <span>
-              Raised ground: minutes the flood adds to trips from homes there.{" "}
-              <span className="detail">
-                Each line is 1 minute, each thick line 5, and it stops at {MAX_MINUTES}.{" "}
-              </span>
-              It is not land height.
+              <span className="detail">Homes: one light for every </span>
+              {city.homes.peoplePerLight} people
             </span>
           </li>
-        )}
-      </ul>
+          <li>
+            <span className="swatch rail" /> Railway and bridges. They and the buildings are drawn taller than they are
+          </li>
+          {playing && (
+            <li>
+              <span className="swatch hill" />
+              <span>
+                Raised ground: minutes the flood adds to trips from homes there.{" "}
+                <span className="detail">
+                  Each line is 1 minute, each thick line 5, and it stops at {MAX_MINUTES}.{" "}
+                </span>
+                It is not land height.
+              </span>
+            </li>
+          )}
+        </ul>
+      </details>
     </>
   )
 }

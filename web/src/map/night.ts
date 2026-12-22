@@ -38,7 +38,7 @@ const homeFragment = /* glsl */ `
   void main() {
     float from = length(vCorner);
     // A small lamp in a wide faint glow, so that lamps close together light up the whole quarter.
-    float light = exp(-from * from * 16.0) + 0.22 * exp(-from * from * 3.0) * (1.0 - smoothstep(0.6, 1.0, from));
+    float light = exp(-from * from * 9.0) + 0.2 * exp(-from * from * 3.0) * (1.0 - smoothstep(0.6, 1.0, from));
     gl_FragColor = vec4(uColour * light * (0.3 + 0.5 * vBright) * (1.0 - vHaze), 1.0);
   }
 `
@@ -90,6 +90,19 @@ export class HomeLights {
     disposeTiles(this.mesh)
     this.material.dispose()
   }
+}
+
+export const FLASH_SECONDS = 1.6
+
+/** How bright the lightning is so many seconds after a storm starts, 0 to 1: a weak flash, then a strong one. */
+export function flashAt(seconds: number): number {
+  if (seconds < 0 || seconds >= FLASH_SECONDS) return 0
+  const pulse = (start: number, peak: number, fade: number) => {
+    const since = seconds - start
+    return since < 0 ? 0 : peak * Math.min(1, since / 0.05) * Math.exp(-Math.max(0, since - 0.05) / fade)
+  }
+  const ending = Math.min(1, (FLASH_SECONDS - seconds) / 0.3)
+  return Math.max(pulse(0.1, 0.45, 0.09), pulse(0.42, 1, 0.3)) * ending
 }
 
 const rainFragment = /* glsl */ `
