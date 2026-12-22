@@ -353,6 +353,16 @@ button:disabled {
   filter: invert(0.92);
 }
 
+/* Seen from above, the button says what it brings back. */
+.maplibregl-ctrl-group .maplibregl-ctrl-compass.flat .maplibregl-ctrl-icon {
+  display: none;
+}
+
+.maplibregl-ctrl-group .maplibregl-ctrl-compass.flat::after {
+  content: "3D";
+  font: 700 0.9rem/1 var(--sign);
+}
+
 /* Labels on the map are HTML markers. They must not catch the drag that pans the map. */
 .spot-label,
 .bridge-label {

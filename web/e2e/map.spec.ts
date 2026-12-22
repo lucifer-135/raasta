@@ -74,3 +74,21 @@ test("the key says what the lights are and what the water does not show", async 
   await page.getByRole("button", { name: "Play the storm" }).click()
   await expect(key).toContainText("Water: a reported place, not how far it spread")
 })
+
+test("the compass button shows the map from above, and in 3D again", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" }) // without the moves between, which are slow to draw here
+  await page.goto("/")
+  await page.locator(".map[data-run]").waitFor()
+  const needle = page.locator(".maplibregl-ctrl-compass .maplibregl-ctrl-icon")
+  for (const tilt of [45, 62]) {
+    if (tilt === 62) await page.getByRole("button", { name: "Play the storm" }).click()
+    await expect(needle).toHaveAttribute("style", new RegExp(`rotateX\\(${tilt}deg\\)`))
+    // Twice, because the button used to work only once.
+    for (let round = 0; round < 2; round++) {
+      await page.getByRole("button", { name: "Show the map from above" }).click()
+      await expect(needle).toHaveAttribute("style", /rotateX\(0deg\)/)
+      await page.getByRole("button", { name: "Show the map in 3D" }).click()
+      await expect(needle).toHaveAttribute("style", new RegExp(`rotateX\\(${tilt}deg\\)`))
+    }
+  }
+})

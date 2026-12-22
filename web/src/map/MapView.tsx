@@ -142,6 +142,10 @@ export function MapView({
   useEffect(() => ready?.layer.setCovered(covered), [ready, covered])
 
   useEffect(() => {
+    if (ready) return letCompassSwitchViews(ready.map, playing ? STORM_VIEW : DRY_VIEW)
+  }, [ready, playing])
+
+  useEffect(() => {
     if (!ready) return
     const target = lookAt === lookedAt.current ? null : lookAt
     lookedAt.current = lookAt
@@ -261,6 +265,37 @@ export function MapView({
       </details>
     </>
   )
+}
+
+/**
+ * MapLibre's compass only lays the map flat with north up. A second click then did nothing, and
+ * there was no plain way back to the 3D view. Now each click switches between the two.
+ */
+function letCompassSwitchViews(map: Map, tilted: typeof DRY_VIEW): (() => void) | undefined {
+  const compass = map.getContainer().querySelector<HTMLButtonElement>(".maplibregl-ctrl-compass")
+  if (!compass) return
+  let flat = false
+  const setFlat = (value: boolean) => {
+    flat = value
+    compass.classList.toggle("flat", flat)
+    compass.title = flat ? "Show the map in 3D" : "Show the map from above"
+    compass.setAttribute("aria-label", compass.title)
+  }
+  const readView = () => setFlat(map.getPitch() < 1 && Math.abs(map.getBearing()) < 1)
+  const switchView = (event: MouseEvent) => {
+    event.stopImmediatePropagation() // MapLibre's own click would lay the map flat again
+    const next = !flat
+    map.easeTo(next ? { pitch: 0, bearing: 0 } : tilted)
+    // Set last, because starting a move ends the one before it, and that reads the view halfway.
+    setFlat(next)
+  }
+  readView()
+  map.on("moveend", readView)
+  compass.addEventListener("click", switchView, { capture: true })
+  return () => {
+    map.off("moveend", readView)
+    compass.removeEventListener("click", switchView, { capture: true })
+  }
 }
 
 function addPin(map: Map, className: string, at: [number, number], name: string, state?: string): Pin {
