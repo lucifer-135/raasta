@@ -8,8 +8,6 @@ Open the app: **<https://raasta-tan.vercel.app>**. It is laid out for laptop and
 
 ![The 8 September 2025 storm in Raasta. Juhi Khalwa underpass is closed, other roads are slowed, and the side panel compares three bridges with the news.](docs/images/storm.jpg)
 
-The project was built for Hack Uttar Pradesh 2026, in the spatial web and civic infrastructure track.
-
 ## The problem
 
 On 8 September 2025 rain closed the Juhi Khalwa underpass in Kanpur. Its traffic moved to three other bridges and they jammed. Near Hallet hospital, 11 or more ambulances were stuck for about two hours, [Amar Ujala reported](https://www.amarujala.com/uttar-pradesh/kanpur/kanpur-disaster-rained-city-jammed-waterlogging-in-localities-vehicles-overturned-in-pits-2025-09-09).
@@ -154,7 +152,7 @@ You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
 
 **In the app.** Google's Gemma 4 31B model (`gemma-4-31b-it`), hosted by Adaption, reads reports, copies text out of photos and sorts questions by topic, storm and place. Reports, photos and questions are sent to Adaption for this. The app does not store them. Photos are made smaller in the browser first, which also removes any location saved in the file. The traffic model and its findings use no AI.
 
-**In the making.** The code, tests and text were written with Claude Code, an AI coding assistant, under the direction of the entrant. The entrant chose the idea, the design and the claims, and confirmed the labels for the Hindi test. The questions and labels of the question test were written by Claude Code before the first run.
+**In the making.** The code, tests and text were written with Claude Code, an AI coding assistant, under the direction of the author. The author chose the idea, the design and the claims, and confirmed the labels for the Hindi test. The questions and labels of the question test were written by Claude Code before the first run.
 
 ## Data and credits
 
