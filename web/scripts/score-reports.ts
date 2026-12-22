@@ -1,10 +1,11 @@
 // Scores the report reader on the labelled news sentences and writes the result for the test page.
 // Run from the project folder: node --env-file=.env web/scripts/score-reports.ts
-// With "photos" at the end it reads the same sentences from the pictures of make-photos.ts instead.
+// With "photos" or "pages" at the end it reads the same sentences from the pictures of photos/make-photos.ts
+// instead: held close to the story, or showing the whole page.
 import { readFileSync, writeFileSync } from "node:fs"
 import { MODEL_SETTINGS, askModel, askPhotoText, type ReportFields } from "../src/report/extract.ts"
 import { summarise, compareFields, type Label } from "../src/report/score.ts"
-import { askAll, serviceKey } from "./batches.ts"
+import { PICTURES, TEXTS, askAll, serviceKey } from "./batches.ts"
 
 const TARGET = 0.85
 const NOTHING: ReportFields = { place: null, date: null, depthCm: null }
@@ -13,15 +14,23 @@ type Labelled = Label & { id: string; sourceUrl: string }
 const root = new URL("../../", import.meta.url)
 const readJson = <T>(path: string) => JSON.parse(readFileSync(new URL(path, root), "utf8")) as T
 
-const fromPhotos = process.argv[2] === "photos"
+const SOURCES = {
+  text: { result: "hindi_check.json", picture: null },
+  photos: { result: "photo_check.json", picture: (id: string) => `${id}.jpg` },
+  pages: { result: "page_check.json", picture: (id: string) => `${id}-page.jpg` },
+}
+const name = process.argv[2] ?? "text"
+if (!(name in SOURCES)) throw new Error(`Choose one of ${Object.keys(SOURCES).join(", ")}, not ${name}.`)
+const { result: resultFile, picture } = SOURCES[name as keyof typeof SOURCES]
+
 const key = serviceKey()
 const labels = readJson<Labelled[]>("data/hindi_labels.json")
 // The sentences are news text, so they and their pictures stay on this computer and are not committed.
 const sentences = new Map(readJson<{ id: string; text: string }[]>("data/raw/hindi_test.json").map((s) => [s.id, s.text]))
 
 async function sentenceText(id: string, signal: AbortSignal): Promise<string> {
-  if (fromPhotos) {
-    const photo = readFileSync(new URL(`data/raw/photos/${id}.jpg`, root)).toString("base64")
+  if (picture) {
+    const photo = readFileSync(new URL(`data/raw/photos/${picture(id)}`, root)).toString("base64")
     return askPhotoText(`data:image/jpeg;base64,${photo}`, key, signal)
   }
   const text = sentences.get(id)
@@ -29,7 +38,7 @@ async function sentenceText(id: string, signal: AbortSignal): Promise<string> {
   return text
 }
 
-const read = await askAll(labels, fromPhotos ? 2 : 1, async ({ id }, signal) => {
+const read = await askAll(labels, picture ? PICTURES : TEXTS, async ({ id }, signal) => {
   const text = await sentenceText(id, signal)
   return text ? askModel(text, key, signal) : NOTHING
 })
@@ -49,6 +58,5 @@ const result = {
   target: TARGET,
   passed: share >= TARGET,
 }
-const file = fromPhotos ? "photo_check.json" : "hindi_check.json"
-writeFileSync(new URL(`web/public/data/${file}`, root), `${JSON.stringify(result, null, 2)}\n`)
+writeFileSync(new URL(`web/public/data/${resultFile}`, root), `${JSON.stringify(result, null, 2)}\n`)
 console.log(result, `${(share * 100).toFixed(1)}% of fields correct`)

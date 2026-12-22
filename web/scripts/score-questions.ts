@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { buildQuestionRequest, parseQuestion, type Question } from "../src/ask/question.ts"
 import { isRight } from "../src/ask/score.ts"
 import { MODEL_SETTINGS, callService } from "../src/report/extract.ts"
-import { askAll, serviceKey } from "./batches.ts"
+import { TEXTS, askAll, serviceKey } from "./batches.ts"
 
 const TARGET = 0.9 // set before the first run
 
@@ -13,7 +13,7 @@ const root = new URL("../../", import.meta.url)
 const labels: Labelled[] = JSON.parse(readFileSync(new URL("data/question_labels.json", root), "utf8"))
 const key = serviceKey()
 
-const answers = await askAll(labels, 1, async ({ text }, signal) =>
+const answers = await askAll(labels, TEXTS, async ({ text }, signal) =>
   parseQuestion(await callService({ ...MODEL_SETTINGS, ...buildQuestionRequest(text) }, key, signal)),
 )
 const count = (chosen: typeof answers) => ({

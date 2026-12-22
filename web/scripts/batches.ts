@@ -1,8 +1,9 @@
 import { ServiceError } from "../src/report/extract.ts"
 
-// The service allows 25 requests a minute for one key. Five every 15 seconds stays below that.
-const CALLS_AT_ONCE = 5
-const BATCH_MS = 15_000
+// The service allows 25 requests a minute for one key. Both paces make 20.
+export const TEXTS = { atOnce: 5, everyMs: 15_000 }
+/** A picture takes two requests, and the service refuses pictures that are sent at the same time. */
+export const PICTURES = { atOnce: 1, everyMs: 6_000 }
 const ATTEMPTS = 3
 const TIMEOUT_MS = 30_000
 
@@ -21,7 +22,7 @@ export function serviceKey(): string {
  */
 export async function askAll<Item, Reply>(
   items: Item[],
-  callsPerItem: number,
+  { atOnce, everyMs }: typeof TEXTS,
   ask: (item: Item, signal: AbortSignal) => Promise<Reply>,
 ): Promise<{ item: Item; reply: Reply | null }[]> {
   const askOne = async (item: Item) => {
@@ -36,10 +37,9 @@ export async function askAll<Item, Reply>(
     }
   }
   const answers: { item: Item; reply: Reply | null }[] = []
-  const atOnce = Math.floor(CALLS_AT_ONCE / callsPerItem)
   for (let i = 0; i < items.length; i += atOnce) {
     const batch = items.slice(i, i + atOnce)
-    const pause = wait(BATCH_MS)
+    const pause = wait(everyMs)
     const replies = await Promise.all(batch.map(askOne))
     batch.forEach((item, k) => answers.push({ item, reply: replies[k] }))
     console.log(`${answers.length} of ${items.length} read`)

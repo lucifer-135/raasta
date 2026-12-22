@@ -119,6 +119,7 @@ test("a photo becomes text that the user checks before it is read", async ({ pag
     await route.fulfill({ json: body.photo ? { text: "पनकी में दो फीट पानी है।" } : { place: "पनकी", date: null, depthCm: 61 } })
   })
   await openBox(page)
+  await expect(page.getByText("Hold the phone close, so that one story fills the photo.")).toBeVisible()
   await choosePhoto(page, { name: "report.png", mimeType: "image/png", buffer: await page.screenshot() })
   await expect(page.getByRole("status")).toHaveText("Check the text against the photo, then choose Read the report.")
   await expect(page.getByRole("img", { name: "The photo you chose" })).toBeVisible()

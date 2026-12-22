@@ -1,10 +1,22 @@
-/** Enough for the small print of a newspaper cutting, and well under the size the server accepts. */
-export const LONGEST_SIDE_PX = 1600
-const JPEG_QUALITY = 0.85
+// Run by Node for the test pictures too, so its import needs the ".ts" ending.
+import { MAX_PHOTO_LENGTH } from "./extract.ts"
+
+/** The model sees every picture at about this size, so a larger one only takes longer to send. */
+export const LONGEST_SIDE_PX = 1024
+const JPEG_QUALITIES = [0.85, 0.7, 0.55, 0.4]
 
 export function fitWithin(width: number, height: number): [number, number] {
   const scale = Math.min(1, LONGEST_SIDE_PX / Math.max(width, height))
   return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))]
+}
+
+/** The best quality at which the photo is small enough to send. */
+export function saveWithin(save: (quality: number) => string): string {
+  for (const quality of JPEG_QUALITIES) {
+    const photo = save(quality)
+    if (photo.length <= MAX_PHOTO_LENGTH) return photo
+  }
+  throw new Error("This photo has too much detail to send. Crop it to one story.")
 }
 
 /**
@@ -23,5 +35,5 @@ export async function toPhoto(file: Blob): Promise<string> {
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.drawImage(picture, 0, 0, canvas.width, canvas.height)
   picture.close()
-  return canvas.toDataURL("image/jpeg", JPEG_QUALITY)
+  return saveWithin((quality) => canvas.toDataURL("image/jpeg", quality))
 }

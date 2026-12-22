@@ -1,0 +1,192 @@
+<!doctype html>
+<!-- One made-up newspaper page. It names no paper. Every text except the tested sentence was written for this picture,
+     and none of it names a place, a date or a depth, so the labels of the sentence stay right. -->
+<html lang="hi">
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/node_modules/@fontsource-variable/anek-devanagari/wdth.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0 }
+    body { width: 1800px; height: 2400px; overflow: hidden; background: var(--paper); color: #2b2826; font: var(--body)/1.36 "Nirmala UI" }
+    .page { position: absolute; inset: 0; padding: 60px 56px; filter: url(#ink) }
+    .behind { transform: scaleX(-1); opacity: 0.055; filter: blur(1.6px) }
+    .strap { display: flex; justify-content: space-between; padding: 12px 22px 2px; background: var(--colour); color: var(--paper); font: 700 42px/1.3 "Anek Devanagari Variable"; margin-bottom: 26px }
+    .rows { display: grid; grid-template-columns: 370px 1fr 370px; gap: 0 30px; height: 1665px; padding-top: 26px; margin-top: -26px; overflow: hidden }
+    .rows > * + * { border-left: 1.5px solid #2b2826; padding-left: 30px }
+    h1, h2 { font-family: "Anek Devanagari Variable"; font-stretch: 82%; line-height: 1.24 }
+    h1 { font-size: 112px; font-weight: 800; margin-bottom: 4px; white-space: nowrap }
+    h2 { font-size: 52px; font-weight: 750; margin-bottom: 12px }
+    p + h2, .two + h2 { margin-top: 26px; padding-top: 22px; border-top: 3px solid #2b2826 }
+    .deck { font: 600 40px/1.25 "Anek Devanagari Variable"; color: var(--colour); padding: 12px 0 6px; margin-bottom: 18px; border-block: 1.5px solid #2b2826 }
+    p { text-align: justify; text-indent: 1.2em; hyphens: auto }
+    .lead { text-indent: 0 }
+    .two { columns: 2; column-gap: 28px; column-rule: 1px solid #2b282688 }
+    canvas { display: block; width: 100%; margin-bottom: 6px }
+    .caption { font-size: 0.8em; text-indent: 0; margin-bottom: 14px }
+    .lower { display: grid; grid-template-columns: 1.4fr 1fr; gap: 30px; margin-top: 26px; padding-top: 22px; border-top: 4px solid #2b2826 }
+    .advert { border: 4px solid #2b2826; padding: 30px; text-align: center; font: 700 56px/1.3 "Anek Devanagari Variable" }
+    .grain { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply }
+    /* One story cut out of the page. Its text is only the headline and the tested sentence. */
+    .cutting { width: 1180px; height: auto }
+    .cutting .page { position: static; padding: 44px }
+    .cutting .rows { display: block; height: auto }
+    .cutting .rows > * { border: 0; padding: 0 }
+    .cutting h1 { font-size: 118px }
+    .cutting :is(.behind, .strap, .lower, .deck, .caption, h2, .two + h2, .two ~ .two, .rows > :not(:nth-child(2)), .two p:not(.lead)) { display: none }
+    .cutting canvas { margin-bottom: 24px }
+    .cutting .two { columns: 1 }
+    .cutting p { text-align: left }
+  </style>
+  <svg width="0" height="0" style="position: absolute">
+    <filter id="ink" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="4" result="n" />
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.1" result="d" />
+      <!-- Newsprint takes the ink unevenly. -->
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.5 1.72" result="gaps" />
+      <feComposite in="d" in2="gaps" operator="in" />
+    </filter>
+    <filter id="fibre">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035 0.4" numOctaves="4" seed="9" />
+      <feColorMatrix type="matrix" values="0 0 0 0 0.36  0 0 0 0 0.31  0 0 0 0 0.24  0.42 0 0 0 -0.09" />
+    </filter>
+  </svg>
+  <div class="page behind"></div>
+  <div class="page front">
+    <div class="strap"><span>महानगर</span><span>सिटी</span></div>
+    <div class="rows">
+      <section>
+        <h2>पुस्तकालय में फिर लौटी रौनक</h2>
+        <p class="lead">पुराने पुस्तकालय में इन दिनों पढ़ने वालों की भीड़ रहती है। सुबह से ही युवा अपनी मेज पर बैठ जाते हैं।</p>
+        <p>पुस्तकालय के कर्मचारी बताते हैं कि नई किताबें आने के बाद से लोग ज्यादा समय बिताते हैं। बच्चों के लिए अलग कोना बनाया गया है।</p>
+        <p>शाम को कहानी सुनाने का कार्यक्रम होता है। इसमें बुजुर्ग भी शामिल होते हैं और अपने अनुभव बताते हैं।</p>
+        <p>पाठकों ने मांग की है कि समय बढ़ाया जाए। समिति ने इस पर विचार करने का भरोसा दिया है।</p>
+        <p>पुरानी पत्रिकाओं को संभालकर रखने का काम भी चल रहा है। स्वयंसेवक इसमें हाथ बंटा रहे हैं।</p>
+        <h2>कला मेले में दिखे रंग</h2>
+        <p class="lead">कला मेले में बच्चों ने अपने बनाए चित्र सजाए। मिट्टी के खिलौनों की दुकान पर सबसे ज्यादा भीड़ रही।</p>
+        <p>कलाकारों ने बताया कि ऐसे आयोजन से नए लोगों को सीखने का मौका मिलता है। मेले में लोकगीत भी गूंजे।</p>
+        <p>आयोजन समिति ने सभी का आभार जताया और अगले साल फिर मिलने की बात कही।</p>
+      </section>
+      <section>
+        <h1 id="headline"></h1>
+        <div class="deck" id="deck"></div>
+        <canvas id="picture" width="900" height="430"></canvas>
+        <p class="caption">तेज बारिश के बीच निकलते लोग।</p>
+        <div class="two">
+          <p class="lead" id="sentence"></p>
+          <p>राहगीर देर तक परेशान रहे। दुकानदारों ने कहा कि हर साल यही हाल होता है और कोई सुनने वाला नहीं है।</p>
+          <p>स्कूल से लौट रहे बच्चों को भी दिक्कत हुई। कई लोगों ने अपने वाहन वहीं छोड़ दिए और पैदल घर गए।</p>
+          <p>अधिकारियों ने कहा कि टीम लगाई गई है और जल्द सुधार दिखेगा। लोगों से धैर्य रखने की अपील की गई है।</p>
+          <p>बाजार में दिनभर ग्राहक कम रहे। ठेले वालों ने जल्दी सामान समेट लिया और खरीदारी अधूरी रह गई।</p>
+          <p>बुजुर्गों ने याद दिलाया कि पहले नालियों की सफाई समय पर होती थी। युवाओं ने मिलकर राहगीरों की मदद की।</p>
+          <p>देर शाम तक आवाजाही सामान्य होने लगी। लोगों ने राहत की सांस ली, पर अगली बारिश की चिंता बनी रही।</p>
+        </div>
+        <h2>पुराने गीतों की शाम ने बांधा समां</h2>
+        <div class="two">
+          <p class="lead">सांस्कृतिक मंच की ओर से पुराने गीतों की शाम सजाई गई। गायकों ने एक के बाद एक लोकप्रिय गीत सुनाए।</p>
+          <p>श्रोता देर तक अपनी सीट पर जमे रहे। अंत में सभी ने मिलकर गीत गाया और कलाकारों का सम्मान किया।</p>
+          <p>मंच के सदस्यों ने कहा कि ऐसी शाम हर मौसम में सजाई जाएगी। नए गायकों को भी मौका मिलेगा।</p>
+        </div>
+      </section>
+      <section>
+        <h2>युवा खिलाड़ियों ने दिखाया दम</h2>
+        <p class="lead">अंतर विद्यालय प्रतियोगिता में युवा खिलाड़ियों ने शानदार खेल दिखाया। दर्शकों ने तालियों से उनका उत्साह बढ़ाया।</p>
+        <p>कप्तान ने कहा कि टीम ने पूरे साल मेहनत की थी। प्रशिक्षक ने सभी को बधाई दी।</p>
+        <p>अगले दौर के मुकाबले जल्द शुरू होंगे। चयन समिति खिलाड़ियों पर नजर रखेगी।</p>
+        <p>आयोजकों ने बताया कि इस बार लड़कियों की टीमों की संख्या भी बढ़ी है। अभिभावक भी मैदान पर मौजूद रहे।</p>
+        <p>विजेता टीम को स्मृति चिह्न दिया गया। मैदान की देखरेख करने वालों का भी सम्मान हुआ।</p>
+        <h2>छतों पर उगी हरी सब्जियां</h2>
+        <p class="lead">घर की छत पर सब्जी उगाने का शौक बढ़ रहा है। लोग पुराने डिब्बों को गमला बना रहे हैं।</p>
+        <p>गृहिणियों का कहना है कि ताजी सब्जी का स्वाद ही अलग है। बच्चे भी पौधों की देखभाल सीख रहे हैं।</p>
+        <p>जानकार सुबह जल्दी खाद देने की सलाह देते हैं।</p>
+      </section>
+    </div>
+    <div class="lower">
+      <section>
+        <h2>संगीत कक्षा में सीखे नए राग</h2>
+        <div class="two">
+          <p class="lead">संगीत विद्यालय की कक्षा में विद्यार्थियों ने नए राग सीखे। गुरु ने अभ्यास का सही तरीका समझाया।</p>
+          <p>कार्यक्रम के अंत में सामूहिक गायन हुआ। श्रोताओं ने कलाकारों की सराहना की और फिर मिलने का वादा किया।</p>
+        </div>
+      </section>
+      <section class="advert">कॉपी, कलम, किताब<br />उचित दाम पर</section>
+    </div>
+  </div>
+  <svg class="grain"><rect width="100%" height="100%" filter="url(#fibre)" /></svg>
+  <script type="module">
+    /** A street in the rain, printed in black dots of different sizes. */
+    function printPicture(canvas, seed) {
+      const { width, height } = canvas
+      const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+      const plan = new OffscreenCanvas(width, height)
+      const c = plan.getContext("2d")
+      const fill = (style, ...box) => ((c.fillStyle = style), c.fillRect(...box))
+      const sky = c.createLinearGradient(0, 0, 0, height)
+      sky.addColorStop(0, "#8c8c8c")
+      sky.addColorStop(0.6, "#e4e4e4")
+      sky.addColorStop(1, "#777")
+      fill(sky, 0, 0, width, height)
+      const road = height * 0.62
+      for (let x = -20; x < width; x += 60 + random() * 70) {
+        const tall = 90 + random() * 170
+        const shade = 60 + random() * 70
+        fill(`rgb(${shade},${shade},${shade})`, x, road - tall, 70 + random() * 60, tall)
+        for (let k = 0; k < 9; k++) fill("#cfcfcf", x + 8 + (k % 3) * 20, road - tall + 16 + Math.floor(k / 3) * 30, 9, 14)
+      }
+      const wet = c.createLinearGradient(0, road, 0, height)
+      wet.addColorStop(0, "#565656")
+      wet.addColorStop(1, "#a8a8a8")
+      fill(wet, 0, road, width, height - road)
+      for (let k = 0; k < 26; k++) fill("rgb(235 235 235 / 0.5)", random() * width, road + random() * (height - road), 40 + random() * 120, 3)
+      for (let k = 0; k < 5; k++) {
+        const [x, y, s] = [40 + k * 180 + random() * 60, road + 20 + random() * 60, 0.8 + random() * 0.7]
+        c.fillStyle = "#222"
+        c.beginPath()
+        c.arc(x, y - 78 * s, 34 * s, Math.PI, 0) // umbrella
+        c.fill()
+        c.beginPath()
+        c.ellipse(x, y - 28 * s, 13 * s, 40 * s, 0, 0, 7)
+        c.fill()
+        fill("rgb(30 30 30 / 0.4)", x - 14 * s, y + 14 * s, 28 * s, 50 * s)
+      }
+      c.strokeStyle = "rgb(255 255 255 / 0.55)"
+      for (let k = 0; k < 170; k++) {
+        const [x, y] = [random() * width, random() * height]
+        c.beginPath()
+        c.moveTo(x, y)
+        c.lineTo(x - 5, y + 24)
+        c.stroke()
+      }
+      // A press photo is soft and never fully black.
+      const soft = new OffscreenCanvas(width, height).getContext("2d")
+      soft.filter = "blur(3px) contrast(0.78) brightness(1.22)"
+      soft.drawImage(plan, 0, 0)
+      const grey = soft.getImageData(0, 0, width, height).data
+      const ink = canvas.getContext("2d")
+      ink.fillStyle = "#2b2826"
+      const step = 5.2
+      for (let row = -120; row < 260; row++)
+        for (let col = 0; col < 240; col++) {
+          // The dots stand on a grid turned by 45 degrees, as in print.
+          const [x, y] = [(col - row) * step * 0.7071, (col + row) * step * 0.7071]
+          if (x < 0 || y < 0 || x >= width || y >= height) continue
+          const dark = 1 - grey[(Math.floor(y) * width + Math.floor(x)) * 4] / 255
+          ink.beginPath()
+          ink.arc(x, y, step * 0.72 * Math.sqrt(dark), 0, 7)
+          ink.fill()
+        }
+    }
+    window.compose = async ({ text, headline, deck, body, paper, colour, seed, cutting = false }) => {
+      document.body.classList.toggle("cutting", cutting)
+      document.body.style.setProperty("--paper", paper)
+      document.body.style.setProperty("--colour", colour)
+      document.body.style.setProperty("--body", `${body}px`)
+      document.querySelector("#headline").textContent = headline
+      document.querySelector("#deck").textContent = deck
+      document.querySelector("#sentence").textContent = text
+      const picture = document.querySelector("#picture")
+      picture.getContext("2d").clearRect(0, 0, picture.width, picture.height)
+      printPicture(picture, seed)
+      document.querySelector(".behind").innerHTML = document.querySelector(".front .lower").outerHTML.repeat(4)
+      await document.fonts.ready
+    }
+  </script>
+</html>

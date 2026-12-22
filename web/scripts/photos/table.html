@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Lays a printed page on a table and photographs it: folds, a lifted corner, one lamp and a hand's shadow. -->
+<meta charset="utf-8" />
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
+<script type="module">
+  import * as THREE from "three"
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.toneMapping = THREE.NeutralToneMapping
+
+  const noise = (seed) => () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646
+
+  function tabletop(kind, seed) {
+    const random = noise(seed + 11)
+    const canvas = new OffscreenCanvas(1024, 1024)
+    const c = canvas.getContext("2d")
+    c.fillStyle = { wood: "#6d4527", dark: "#33261d", cloth: "#7d8a8f", stone: "#99948b" }[kind]
+    c.fillRect(0, 0, 1024, 1024)
+    if (kind === "wood" || kind === "dark")
+      for (let k = 0; k < 900; k++) {
+        const y = random() * 1024
+        const bend = (random() - 0.5) * 26
+        c.strokeStyle = `rgb(${random() < 0.55 ? "20 10 4" : "190 130 80"} / ${0.04 + random() * 0.13})`
+        c.lineWidth = 0.6 + random() * 2.6
+        c.beginPath()
+        c.moveTo(0, y)
+        c.bezierCurveTo(340, y + bend, 680, y - bend, 1024, y + bend * 0.4)
+        c.stroke()
+      }
+    else if (kind === "cloth")
+      for (let k = 0; k < 1024; k += 4) {
+        c.fillStyle = `rgb(${k % 8 ? "255 255 255" : "0 0 0"} / ${0.05 + random() * 0.05})`
+        c.fillRect(0, k, 1024, 2)
+        c.fillRect(k, 0, 2, 1024)
+      }
+    else
+      for (let k = 0; k < 9000; k++) {
+        c.fillStyle = `rgb(${random() < 0.5 ? "50 46 40" : "225 220 210"} / 0.25)`
+        c.fillRect(random() * 1024, random() * 1024, 1 + random() * 4, 1 + random() * 4)
+      }
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+    texture.repeat.set(2.2, 2.2)
+    return texture
+  }
+
+  /** Height of the paper above the table. It was folded twice, so it stands up along both folds. */
+  function liftAt(x, y, width, height, look) {
+    const fold = (d, high, sharp) => high * Math.exp(-Math.abs(d) * sharp)
+    const corner = Math.max(0, (x * look.side) / (width / 2) + y / -(height / 2) - look.flat)
+    const wave = Math.sin(x * 5.1 + look.phase) * Math.cos(y * 3.7 - look.phase) + 0.5 * Math.sin(x * 11 + y * 8 + look.phase * 3)
+    return 0.012 + fold(y - look.foldY, 0.055, 5) + fold(x - look.foldX, 0.03, 7) + 0.42 * corner ** 2 + 0.0075 * (wave + 1.5)
+  }
+
+  window.shoot = async (page, look) => {
+    const { width, height } = look
+    renderer.setSize(width, height)
+    const scene = new THREE.Scene()
+    const map = await new THREE.TextureLoader().loadAsync(page)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.anisotropy = 16
+    const [paperWidth, paperHeight] = [map.image.width / 1000, map.image.height / 1000]
+    const sheet = new THREE.PlaneGeometry(paperWidth, paperHeight, 180, 240)
+    const at = sheet.attributes.position
+    for (let i = 0; i < at.count; i++) at.setZ(i, liftAt(at.getX(i), at.getY(i), paperWidth, paperHeight, look))
+    sheet.computeVertexNormals()
+    const paper = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ map, roughness: 0.96, side: THREE.DoubleSide }))
+    const table = new THREE.Mesh(
+      new THREE.PlaneGeometry(9, 9),
+      new THREE.MeshStandardMaterial({ map: tabletop(look.table, look.seed), roughness: look.table === "dark" ? 0.45 : 0.85 }),
+    )
+    table.rotation.z = look.tableTurn
+    paper.castShadow = paper.receiveShadow = table.receiveShadow = true
+    scene.add(paper, table, new THREE.HemisphereLight("#dfe8f5", "#8a7560", look.ambient))
+    const lamp = new THREE.DirectionalLight(look.lamp, look.bright)
+    lamp.position.set(3.4 * Math.cos(look.from), 3.4 * Math.sin(look.from), 2.3)
+    lamp.castShadow = true
+    lamp.shadow.mapSize.set(2048, 2048)
+    lamp.shadow.radius = 9
+    lamp.shadow.blurSamples = 20
+    lamp.shadow.bias = -0.0006
+    lamp.shadow.normalBias = 0.012
+    Object.assign(lamp.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 0.5, far: 9 })
+    // The hand with the phone stands between the lamp and one edge of the page, outside the picture.
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16), new THREE.MeshBasicMaterial())
+    hand.scale.set(1, 1.7, 0.5)
+    hand.position.copy(lamp.position).multiplyScalar(0.33).add(new THREE.Vector3(look.handX, look.handY, 0))
+    hand.castShadow = true
+    hand.material.colorWrite = hand.material.depthWrite = false
+    scene.add(lamp, hand)
+
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 20)
+    const target = new THREE.Vector3(look.lookX, look.lookY, 0.03)
+    camera.position.set(target.x + look.leanX, target.y + look.leanY, look.distance)
+    camera.up.set(Math.sin(look.roll), Math.cos(look.roll), 0)
+    camera.lookAt(target)
+    renderer.toneMappingExposure = look.exposure
+    renderer.render(scene, camera)
+
+    const photo = new OffscreenCanvas(width, height)
+    const c = photo.getContext("2d")
+    c.filter = `blur(${look.blur}px) contrast(1.05) saturate(0.92)`
+    c.drawImage(renderer.domElement, 0, 0)
+    c.filter = "none"
+    const edge = c.createRadialGradient(width / 2, height / 2, height * 0.32, width / 2, height / 2, height * 0.68)
+    edge.addColorStop(0, "transparent")
+    edge.addColorStop(1, "rgb(0 0 0 / 0.34)")
+    c.fillStyle = edge
+    c.fillRect(0, 0, width, height)
+    const pixels = c.getImageData(0, 0, width, height)
+    const random = noise(look.seed + 5)
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const grain = (random() + random() - 1) * look.grain
+      pixels.data[i] += grain
+      pixels.data[i + 1] += grain
+      pixels.data[i + 2] += grain * 1.3
+    }
+    c.putImageData(pixels, 0, 0)
+    for (const mesh of [paper, table]) {
+      mesh.geometry.dispose()
+      mesh.material.map.dispose()
+      mesh.material.dispose()
+    }
+    // The app lowers the quality in the same way when a photo is too large to send.
+    for (let quality = look.quality; ; quality -= 0.1) {
+      const jpeg = new Uint8Array(await (await photo.convertToBlob({ type: "image/jpeg", quality })).arrayBuffer())
+      const text = btoa(jpeg.reduce((text, byte) => text + String.fromCharCode(byte), ""))
+      if (text.length < look.largest || quality < 0.2) return text
+    }
+  }
+</script>

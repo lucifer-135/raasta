@@ -24,10 +24,10 @@ export const savedExamples: SavedExample[] = [
   },
 ]
 
-/** A picture drawn for this app, and the text that is on it. */
+/** A made-up newspaper cutting, drawn for this app by scripts/photos, and the text that is on it. */
 export const samplePhoto: SavedExample & { file: string } = {
   title: "Sample photo",
   file: "sample-report.jpg",
-  report: "सूचना\nफजलगंज में सुबह से डेढ़ फीट पानी भरा है। कई दोपहिया वाहन बंद हो गए हैं। कृपया दूसरे रास्ते से जाएं।",
+  report: "बारिश से थमी रफ्तार\nफजलगंज में सुबह से डेढ़ फीट पानी भरा है। कई दोपहिया वाहन बंद हो गए हैं। लोग दूसरे रास्तों से निकल रहे हैं।",
   fields: { place: "फजलगंज", date: null, depthCm: 46 },
 }
