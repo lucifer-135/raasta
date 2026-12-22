@@ -21,6 +21,7 @@ const city = {
 const gains = { gain: [9, 9, 9, 9], rank: [1, 1, 1, 1], agreed: true }
 const loses = { gain: [-1, -1, -1, -1], rank: [9, 9, 9, 9], agreed: false }
 const runs = {
+  stormId: "2025-09-08",
   repairs: [
     { spotId: "panki", saved: [0, 0, 0, 0], agreedFirst: false },
     { spotId: "juhi-khalwa", saved: [1, 1, 1, 1], agreedFirst: true },
@@ -57,6 +58,14 @@ test("a reported bridge the model missed is staffed, and says that the news is t
     { name: "naya", nameHi: "नया फ्लाईओवर", gainsTraffic: true, reportedJammed: true },
     { name: "western", nameHi: "western", gainsTraffic: true, reportedJammed: false },
     { name: "jhakarkati", nameHi: "झकरकटी फ्लाईओवर", gainsTraffic: false, reportedJammed: true },
+  ])
+})
+
+test("the sheet for another storm leaves out bridges that were only jammed on 8 September", () => {
+  const { staffBridges } = buildDutySheet(city, { ...runs, stormId: "2025-07-05" }, [])
+  expect(staffBridges).toEqual([
+    { name: "naya", nameHi: "नया फ्लाईओवर", gainsTraffic: true, reportedJammed: false },
+    { name: "western", nameHi: "western", gainsTraffic: true, reportedJammed: false },
   ])
 })
 

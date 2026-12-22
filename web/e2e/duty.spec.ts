@@ -50,6 +50,10 @@ test("another storm changes the sheet, and an undecided one names no first place
   await page.getByRole("combobox", { name: "Storm" }).selectOption("2025-06-29")
   await expect(sheet).toContainText("For a storm like 29 June 2025")
   await expect(sheet.getByRole("region", { name: "Pump first" })).toContainText("Too close to call")
+  // On 4 August the model finds less traffic on every bridge that the news named a month later.
+  await page.getByRole("combobox", { name: "Storm" }).selectOption("2025-08-04")
+  await expect(sheet).toContainText("For a storm like 4 August 2025")
+  await expect(sheet.getByRole("region", { name: "Bridges that need traffic staff" }).getByRole("listitem")).toHaveCount(1)
   await page.getByRole("button", { name: "Back to the map" }).click()
   await expect(sheet).toBeHidden()
 })

@@ -1,5 +1,6 @@
 import type { City, Spot, StormRuns } from "../data/types"
 import type { ReportFields } from "../report/extract"
+import { BRIDGE_STORM } from "../story/scenarios"
 import { bridgeRows, repairVerdict } from "./verdicts"
 
 type SheetSpot = Pick<Spot, "nameEn" | "nameHi" | "stormCount">
@@ -19,7 +20,7 @@ const forSheet = ({ nameEn, nameHi, stormCount }: Spot): SheetSpot => ({ nameEn,
 /** What to do in the next storm like this one. Only `pumpFirst` and the gaining bridges come from the model. */
 export function buildDutySheet(
   city: Pick<City, "spots" | "bridges" | "storms">,
-  runs: Pick<StormRuns, "repairs" | "bridges">,
+  runs: Pick<StormRuns, "stormId" | "repairs" | "bridges">,
   added: ReportFields[],
 ): DutySheetData {
   const firstId = repairVerdict(runs.repairs).first
@@ -43,8 +44,9 @@ function mostOftenFlooded(spots: Spot[]): DutySheetData["pumpNext"] {
     .map(forSheet)
 }
 
-const staffBridges = (city: Pick<City, "spots" | "bridges">, runs: Pick<StormRuns, "bridges">) =>
-  bridgeRows(city, runs.bridges, true).map(({ name, nameHi, verdict }) => ({
+// The news named its bridges in one storm. In another, the model can find less traffic there.
+const staffBridges = (city: Pick<City, "spots" | "bridges">, { stormId, bridges }: Pick<StormRuns, "stormId" | "bridges">) =>
+  bridgeRows(city, bridges, stormId === BRIDGE_STORM).map(({ name, nameHi, verdict }) => ({
     name,
     nameHi,
     gainsTraffic: verdict.match !== "Miss",
