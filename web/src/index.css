@@ -466,6 +466,40 @@ button:disabled {
   margin-top: 1.75rem;
 }
 
+.ask {
+  margin-bottom: 1.5rem;
+}
+
+.ask label {
+  font-weight: 600;
+}
+
+.ask .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.ask .answer {
+  margin: 0.75rem 0 0;
+  padding: 0.85rem 1rem 0.7rem;
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+
+.ask .saved {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask .note {
+  margin: 0.6rem 0 0;
+}
+
 /* Trip times stand on kilometre stones: a white stone with a coloured top, as beside every Indian highway.
    They stay in view while the panel scrolls, because any fix in the list below changes these figures. */
 .trip {

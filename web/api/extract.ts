@@ -1,5 +1,14 @@
 // Vercel runs this file as a Node module, where a relative import needs the ".js" ending.
-import { MAX_PHOTO_LENGTH, MAX_REPORT_LENGTH, ServiceError, askModel, askPhotoText } from "../src/report/extract.js"
+import { MAX_QUESTION_LENGTH, buildQuestionRequest, parseQuestion } from "../src/ask/question.js"
+import {
+  MAX_PHOTO_LENGTH,
+  MAX_REPORT_LENGTH,
+  MODEL_SETTINGS,
+  ServiceError,
+  askModel,
+  askPhotoText,
+  callService,
+} from "../src/report/extract.js"
 
 const REQUESTS_PER_WINDOW = 10
 const WINDOW_MS = 60_000
@@ -11,25 +20,33 @@ const recentRequests = new Map<string, number[]>()
 
 const PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 
-type Input = { kind: "report" | "photo"; content: string }
+type Input = { kind: "report" | "photo" | "question"; content: string }
 
 /**
- * Reads the fields of one flood report, or the text in one photo of a report. The report, the photo
- * and the key are never logged.
+ * Reads the fields of one flood report, the text in one photo of a report, or what one question is
+ * about. The report, the photo, the question and the key are never logged.
  */
 export async function POST(request: Request): Promise<Response> {
   const input = inputFrom(await request.json().catch(() => null))
-  if (!input) return failure(400, `Send a report of 1 to ${MAX_REPORT_LENGTH} characters, or a JPG, PNG or WebP photo.`)
+  if (!input)
+    return failure(
+      400,
+      `Send a report of 1 to ${MAX_REPORT_LENGTH} characters, a question of 1 to ${MAX_QUESTION_LENGTH}, or a JPG, PNG or WebP photo.`,
+    )
   const key = process.env.ADAPTION_API_KEY
   if (!key) return failure(503, "The reading service is not set up here.")
   // Vercel sets this header itself, so a caller cannot choose the address.
   const caller = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown"
-  if (isOverLimit(caller)) return failure(429, "Too many reports in one minute. Wait a minute and try again.")
+  if (isOverLimit(caller)) return failure(429, "Too many requests in one minute. Wait a minute and try again.")
 
   const timeout = new AbortController()
   const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS)
   try {
     if (input.kind === "photo") return Response.json({ text: await askPhotoText(input.content, key, timeout.signal) })
+    if (input.kind === "question") {
+      const request = { ...MODEL_SETTINGS, ...buildQuestionRequest(input.content) }
+      return Response.json(parseQuestion(await callService(request, key, timeout.signal)))
+    }
     return Response.json(await askModel(input.content, key, timeout.signal))
   } catch (error) {
     // Other messages can quote the report, so only their kind is logged. The caller gets neither.
@@ -54,9 +71,13 @@ function inputFrom(body: unknown): Input | null {
     const ok = typeof body.photo === "string" && body.photo.length <= MAX_PHOTO_LENGTH && PHOTO.test(body.photo)
     return ok ? { kind: "photo", content: body.photo as string } : null
   }
-  if (!("report" in body) || typeof body.report !== "string") return null
-  const report = body.report.trim()
-  return report.length > 0 && report.length <= MAX_REPORT_LENGTH ? { kind: "report", content: report } : null
+  if ("question" in body) return textInput("question", body.question, MAX_QUESTION_LENGTH)
+  return "report" in body ? textInput("report", body.report, MAX_REPORT_LENGTH) : null
+}
+
+function textInput(kind: "report" | "question", text: unknown, longest: number): Input | null {
+  const content = typeof text === "string" ? text.trim() : ""
+  return content.length > 0 && content.length <= longest ? { kind, content } : null
 }
 
 function isOverLimit(caller: string): boolean {

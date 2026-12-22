@@ -1,0 +1,266 @@
+import { loadChecks, loadRuns } from "../data/load"
+import type { City, Spot, Storm } from "../data/types"
+import { PLANNED_BRIDGE_SPOT } from "../map/bridges"
+import { middlePoint } from "../map/geometry"
+import { testResults } from "../panels/testResults"
+import { bridgeRows, bridgeVerdict, repairVerdict, tripChange } from "../panels/verdicts"
+import { BRIDGE_STORM, JUHI_ONLY, scenarios } from "../story/scenarios"
+import type { Story } from "../story/story"
+import { BRIDGES, type Language, type Question } from "./question"
+
+export type Answer = {
+  language: Language
+  text: string
+  /** The storm to play with the answer, or null to leave the map as it is. */
+  stormId: string | null
+  view: Extract<Story["view"], "map" | "duty" | "tests"> | null
+  /** A point for the map to move to, in pipeline metres. */
+  at: [number, number] | null
+}
+
+type Data = { runs: typeof loadRuns; checks: typeof loadChecks }
+type Pair = Record<Language, string>
+
+/**
+ * Answers from the stored results only. The model chose the topic and the ids, and every sentence
+ * and figure below comes from the app, so an answer cannot say more than the panel does.
+ */
+export async function answerTo(
+  question: Question,
+  city: City,
+  shownStormId: string,
+  data: Data = { runs: loadRuns, checks: loadChecks },
+): Promise<Answer> {
+  const { language, topic, spotId, bridgeId } = question
+  const stormId = question.stormId ?? shownStormId
+  const answer = (text: Pair, rest: Partial<Answer> = {}): Answer => ({
+    language,
+    text: text[language],
+    stormId: null,
+    view: null,
+    at: null,
+    ...rest,
+  })
+  const spot = city.spots.find((s) => s.id === spotId)
+
+  switch (topic) {
+    case "traffic":
+      return answer(await trafficText(city, stormId, data), { stormId, view: "map" })
+    case "bridge": {
+      const bridge = city.bridges.find((b) => b.id === bridgeId)
+      if (!bridge) return answer(await trafficText(city, stormId, data), { stormId, view: "map" })
+      return answer(await bridgeText(city, stormId, bridge.id, data), { stormId, view: "map", at: bridge.at })
+    }
+    case "trip":
+      return answer(await tripText(city, stormId, data), { stormId, view: "map" })
+    case "repair": {
+      const whole = stormId === JUHI_ONLY ? BRIDGE_STORM : stormId
+      const { text, first } = await repairText(city, whole, data)
+      return answer(text, { stormId: whole, view: "map", at: first && middlePoint(first.lines) })
+    }
+    case "place": {
+      if (!spot) return answer(unknownPlace(city))
+      const storm = stormWith(city, spot, stormId)
+      return answer(placeText(city, spot, storm), { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
+    }
+    case "tests": {
+      const results = testResults(...(await data.checks()))
+      const passed = results.filter((result) => result.passed).length
+      return answer(testsText(passed, results.length), { view: "tests" })
+    }
+    case "duty": {
+      const whole = stormId === JUHI_ONLY ? BRIDGE_STORM : stormId
+      const { en, hi } = stormName(city, whole)
+      return answer(
+        { en: `The duty sheet for a storm like ${en} is open.`, hi: `${hi} जैसी बारिश के लिए ड्यूटी शीट खुली है।` },
+        { stormId: whole, view: "duty" },
+      )
+    }
+    case "live":
+      return answer(liveText(spot))
+    case "other":
+      return answer({
+        en: "Raasta cannot answer that. Ask where traffic goes, how often a place flooded, how much longer trips take or what to fix first.",
+        hi: "रास्ता इसका जवाब नहीं दे सकता। पूछें कि ट्रैफिक किधर जाता है, किसी जगह कितनी बार पानी भरा, सफर कितना लंबा होता है या सबसे पहले क्या ठीक करना चाहिए।",
+      })
+  }
+}
+
+const hindiDate = new Intl.DateTimeFormat("hi-IN-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+
+/** The date of a storm in both languages. */
+export function stormName(city: Pick<City, "storms">, stormId: string): Pair {
+  const en = city.storms.find((storm) => storm.id === stormId)?.title ?? stormId
+  return { en, hi: hindiDate.format(new Date(stormId)) }
+}
+
+/** "In the storm of ..." or "With only Juhi Khalwa closed". */
+function occasion(city: City, stormId: string): Pair {
+  if (stormId === JUHI_ONLY) return { en: "with only Juhi Khalwa closed", hi: "सिर्फ जूही खलवा बंद होने पर" }
+  const { en, hi } = stormName(city, stormId)
+  return { en: `in the storm of ${en}`, hi: `${hi} की बारिश में` }
+}
+
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1)
+
+const joined = (names: string[], and: string) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`
+
+const inSentence = (name: string) => name.replace(/^Unnamed/, "an unnamed")
+
+async function trafficText(city: City, stormId: string, data: Data): Promise<Pair> {
+  const when = occasion(city, stormId)
+  const named = stormId === JUHI_ONLY || stormId === BRIDGE_STORM
+  const rows = bridgeRows(city, (await data.runs(stormId)).bridges, named)
+  const gaining = rows.filter(({ verdict }) => verdict.match !== "Miss")
+  const missed = rows.filter(({ verdict }) => verdict.match === "Miss")
+  if (gaining.length === 0)
+    return {
+      en: `${capital(when.en)}, the four traffic settings do not agree on a bridge. It is too close to call.`,
+      hi: `${when.hi} चारों ट्रैफिक सेटिंग किसी एक पुल पर सहमत नहीं हैं, इसलिए कुछ पक्का नहीं कहा जा सकता।`,
+    }
+  const text = {
+    en:
+      `${capital(when.en)}, the model moves traffic to ${joined(gaining.map((row) => inSentence(row.name)), "and")}. ` +
+      "All four traffic settings agree.",
+    hi:
+      `${when.hi} मॉडल के अनुसार ट्रैफिक ${joined(gaining.map((row) => row.nameHi), "और")} की ओर जाता है। ` +
+      "चारों ट्रैफिक सेटिंग इस पर सहमत हैं।",
+  }
+  if (missed.length === 0) return text
+  const says = missed.every(({ verdict }) => verdict.model === "Too close to call")
+  return {
+    en:
+      `${text.en} The news also reported a jam at ${joined(missed.map((row) => row.name), "and")}, ` +
+      (says ? "which the model finds too close to call." : "which the model does not find."),
+    hi:
+      `${text.hi} खबर में ${joined(missed.map((row) => row.nameHi), "और")} पर भी जाम बताया गया था, ` +
+      (says ? "जिस पर मॉडल कुछ पक्का नहीं कह सकता।" : "जो मॉडल में नहीं दिखता।"),
+  }
+}
+
+async function bridgeText(city: City, stormId: string, bridgeId: string, data: Data): Promise<Pair> {
+  const bridge = city.bridges.find((b) => b.id === bridgeId)
+  const result = (await data.runs(stormId)).bridges.find((b) => b.id === bridgeId)
+  if (!bridge || !result) throw new Error(`No result is stored for the bridge ${bridgeId}.`)
+  const [en, hi] = [bridge.name, BRIDGES[bridgeId].hi]
+  const when = occasion(city, stormId)
+  const sentences: Record<string, Pair> = {
+    "Gains the most": {
+      en: `${en} gains more traffic than any other bridge ${when.en}. All four traffic settings agree.`,
+      hi: `${when.hi} ${hi} पर बाकी सभी पुलों से ज़्यादा ट्रैफिक बढ़ता है। चारों ट्रैफिक सेटिंग इस पर सहमत हैं।`,
+    },
+    "In the top three": {
+      en: `${en} is one of the three bridges that gain the most traffic ${when.en}. All four traffic settings agree.`,
+      hi: `${when.hi} ${hi} उन तीन पुलों में है जिन पर ट्रैफिक सबसे ज़्यादा बढ़ता है। चारों ट्रैफिक सेटिंग इस पर सहमत हैं।`,
+    },
+    "Loses traffic": {
+      en: `${en} loses traffic ${when.en}, in all four traffic settings.`,
+      hi: `${when.hi} ${hi} पर ट्रैफिक घटता है, चारों ट्रैफिक सेटिंग में।`,
+    },
+    "Too close to call": {
+      en: `The result for ${en} is too close to call ${when.en}: the four traffic settings disagree.`,
+      hi: `${when.hi} ${hi} के बारे में कुछ पक्का नहीं कहा जा सकता: चारों ट्रैफिक सेटिंग सहमत नहीं हैं।`,
+    },
+  }
+  const text = sentences[bridgeVerdict(result, null).model]
+  if (!bridge.reportedAs || (stormId !== JUHI_ONLY && stormId !== BRIDGE_STORM)) return text
+  const jam = stormName(city, BRIDGE_STORM)
+  return {
+    en: `${text.en} The news reported a jam there on ${jam.en}.`,
+    hi: `${text.hi} खबर के अनुसार ${jam.hi} को वहाँ जाम लगा था।`,
+  }
+}
+
+async function tripText(city: City, stormId: string, data: Data): Promise<Pair> {
+  const { dry, storm } = tripChange(await data.runs(stormId), null)
+  const [added, before, after] = [storm - dry, dry, storm].map((minutes) => minutes.toFixed(1))
+  const closure = stormId === JUHI_ONLY
+  const { en, hi } = stormName(city, stormId)
+  return {
+    en:
+      `${closure ? "Closing only Juhi Khalwa" : `The storm of ${en}`} adds about ${added} minutes to the average trip ` +
+      `across the city: ${before} minutes on a dry day and ${after} ${closure ? "with the underpass closed" : "in the storm"}.`,
+    hi:
+      `${closure ? "सिर्फ जूही खलवा बंद होने पर" : `${hi} की बारिश में`} शहर का औसत सफर करीब ${added} मिनट लंबा हो जाता है: ` +
+      `सूखे दिन ${before} मिनट और ${closure ? "अंडरपास बंद होने पर" : "बारिश में"} ${after} मिनट।`,
+  }
+}
+
+async function repairText(city: City, stormId: string, data: Data): Promise<{ text: Pair; first: Spot | null }> {
+  const { repairs } = await data.runs(stormId)
+  const { first: firstId } = repairVerdict(repairs)
+  const first = city.spots.find((spot) => spot.id === firstId)
+  const saved = repairs.find((repair) => repair.spotId === firstId)?.saved
+  if (!first || !saved) {
+    const { en, hi } = stormName(city, stormId)
+    return {
+      first: null,
+      text: {
+        en: `Too close to call. For the storm of ${en} the four traffic settings put different places first.`,
+        hi: `कुछ पक्का नहीं कहा जा सकता। ${hi} की बारिश के लिए चारों ट्रैफिक सेटिंग अलग-अलग जगह को पहले रखती हैं।`,
+      },
+    }
+  }
+  const [least, most] = [Math.min(...saved).toFixed(1), Math.max(...saved).toFixed(1)]
+  return {
+    first,
+    text: {
+      en:
+        `${first.nameEn}. Keeping it open takes ${least} to ${most} minutes off the average trip, more than any other ` +
+        `single place, in all four traffic settings.${first.id === PLANNED_BRIDGE_SPOT ? " A bridge is planned there." : ""}`,
+      hi:
+        `${first.nameHi}। इसे खुला रखने से औसत सफर ${least} से ${most} मिनट घटता है, जो किसी भी दूसरी एक जगह से ज़्यादा है। ` +
+        `चारों ट्रैफिक सेटिंग इस पर सहमत हैं।${first.id === PLANNED_BRIDGE_SPOT ? " वहाँ एक पुल बनाने की योजना है।" : ""}`,
+    },
+  }
+}
+
+const reportIn = (storm: Storm, spot: Spot) => storm.reports.find((report) => report.spotId === spot.id)
+
+/** The storm asked about if it flooded this place, or else the latest one that did. */
+function stormWith(city: City, spot: Spot, stormId: string): Storm {
+  const all = scenarios(city)
+  const asked = all.find((storm) => storm.id === stormId)
+  if (asked && reportIn(asked, spot)) return asked
+  const latest = [...city.storms].reverse().find((storm) => reportIn(storm, spot))
+  if (!latest) throw new Error(`No storm in city.json flooded ${spot.id}.`)
+  return latest
+}
+
+function placeText(city: City, spot: Spot, storm: Storm): Pair {
+  const total = city.storms.length
+  const { en, hi } = stormName(city, storm.id === JUHI_ONLY ? BRIDGE_STORM : storm.id)
+  const closed = reportIn(storm, spot)?.closed
+  return {
+    en:
+      `${spot.nameEn} was reported under water in ${spot.stormCount} of the ${total} storms of 2025. On ${en} ` +
+      (closed ? "it was closed to traffic." : "it was not reported closed, so the model slows it to 5 km/h."),
+    hi:
+      `खबरों के अनुसार 2025 की ${total} में से ${spot.stormCount} बारिशों में ${spot.nameHi} पर पानी भरा। ` +
+      (closed ? `${hi} को यह रास्ता बंद रहा।` : `${hi} को इसके बंद होने की खबर नहीं थी, इसलिए मॉडल में वहाँ की रफ्तार 5 किमी प्रति घंटा रखी गई है।`),
+  }
+}
+
+const unknownPlace = (city: City): Pair => ({
+  en: `That place is not among the ${city.spots.length} places in the news reports Raasta uses. This does not mean that it stays dry.`,
+  hi: `यह जगह उन ${city.spots.length} जगहों में नहीं है जो रास्ता की खबरों में हैं। इसका मतलब यह नहीं कि वहाँ पानी नहीं भरता।`,
+})
+
+const testsText = (passed: number, total: number): Pair => ({
+  en: `${passed} of ${total} checks passed. The page lists each one, the missed ones first, and says where the model falls short.`,
+  hi: `${total} में से ${passed} जाँचें सफल रहीं। खुले पेज पर हर जाँच दी गई है, असफल जाँच सबसे पहले, और मॉडल की कमियाँ भी।`,
+})
+
+function liveText(spot: Spot | undefined): Pair {
+  const text = {
+    en: "Raasta does not know what is flooded now and makes no forecast. It is a planning model built on five storms of 2025.",
+    hi: "रास्ता को यह नहीं पता कि अभी कहाँ पानी भरा है, और यह कोई पूर्वानुमान नहीं देता। यह 2025 की पाँच बारिशों पर बना योजना मॉडल है।",
+  }
+  if (!spot) return text
+  const times = spot.stormCount === 1 ? "once" : `${spot.stormCount} times`
+  return {
+    en: `${text.en} In those storms, ${spot.nameEn} was reported under water ${times}.`,
+    hi: `${text.hi} उन बारिशों में ${spot.nameHi} पर ${spot.stormCount} बार पानी भरने की खबर आई।`,
+  }
+}

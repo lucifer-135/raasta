@@ -1,0 +1,116 @@
+import { readFileSync } from "node:fs"
+import { expect, test } from "vitest"
+import type { Check, City, HindiCheck, StormRuns } from "../data/types"
+import { answerTo } from "./answer"
+import type { Question } from "./question"
+
+// The real files, because an answer is only right if it repeats what they say.
+const read = <T>(file: string) => JSON.parse(readFileSync(`public/data/${file}`, "utf8")) as T
+const city = read<City>("city.json")
+const data = {
+  runs: async (stormId: string) => read<StormRuns>(`runs/${stormId}.json`),
+  checks: async (): Promise<[Check[], HindiCheck]> => [read("checks.json"), read("hindi_check.json")],
+}
+const ask = (question: Partial<Question>, shownStorm = "2025-09-08") =>
+  answerTo({ language: "en", topic: "other", stormId: null, spotId: null, bridgeId: null, ...question }, city, shownStorm, data)
+const spot = (id: string) => city.spots.find((s) => s.id === id)!
+
+test("where the underpass's traffic goes names the bridges and the one the model misses", async () => {
+  const { text, stormId, view } = await ask({ topic: "traffic", stormId: "juhi-only" })
+  expect(text).toBe(
+    "With only Juhi Khalwa closed, the model moves traffic to Naya Flyover and Govindnagar Flyover. All four traffic " +
+      "settings agree. The news also reported a jam at Jhakarkati Flyover, which the model finds too close to call.",
+  )
+  expect([stormId, view]).toEqual(["juhi-only", "map"])
+})
+
+test("a question that names no storm is about the one on screen", async () => {
+  const { text, stormId } = await ask({ topic: "traffic" }, "2025-06-29")
+  expect(text).toMatch(/^In the storm of 29 June 2025, the model moves traffic to Naya Flyover\. All four/)
+  expect(stormId).toBe("2025-06-29")
+})
+
+test("a Hindi question gets a Hindi answer with the same facts", async () => {
+  const { text, language } = await ask({ topic: "traffic", language: "hi" })
+  expect(language).toBe("hi")
+  expect(text).toContain("8 सितंबर 2025")
+  expect(text).toContain("नया फ्लाईओवर और जूही खलवा से 3.8 किमी पश्चिम का एक बिना नाम का पुल")
+  expect(text).not.toMatch(/[A-Za-z]/)
+})
+
+test("trip times are the figures on the panel", async () => {
+  expect((await ask({ topic: "trip" })).text).toBe(
+    "The storm of 8 September 2025 adds about 2.8 minutes to the average trip across the city: 35.0 minutes on a dry " +
+      "day and 37.8 in the storm.",
+  )
+})
+
+test("the first repair is named only when the settings agree", async () => {
+  const first = await ask({ topic: "repair" })
+  expect(first.text).toMatch(/^Juhi Khalwa underpass\. Keeping it open takes 0\.3 to 0\.6 minutes off the average trip/)
+  expect(first.at).toEqual(expect.arrayContaining([expect.any(Number)]))
+  expect((await ask({ topic: "repair", stormId: "2025-06-29" })).text).toMatch(/^Too close to call\./)
+  // One closure has nothing to choose between, so the storm it comes from answers.
+  expect((await ask({ topic: "repair", stormId: "juhi-only" })).stormId).toBe("2025-09-08")
+})
+
+test("a place is answered with its storms and what was reported", async () => {
+  const slowed = await ask({ topic: "place", spotId: "fazalganj" })
+  expect(slowed.text).toBe(
+    "Fazalganj to Kabadi Market was reported under water in 5 of the 5 storms of 2025. On 8 September 2025 " +
+      "it was not reported closed, so the model slows it to 5 km/h.",
+  )
+  const [, nameHi] = [spot("juhi-khalwa").nameEn, spot("juhi-khalwa").nameHi]
+  const closed = await ask({ topic: "place", spotId: "juhi-khalwa", language: "hi" })
+  expect(closed.text).toContain(nameHi)
+  expect(closed.text).toContain("बंद")
+})
+
+test("a place that stayed dry in the storm on screen is shown in a storm that flooded it", async () => {
+  const { text, stormId } = await ask({ topic: "place", spotId: "juhi-khalwa" }, "2025-08-04")
+  expect(stormId).toBe("2025-09-08")
+  expect(text).toContain("On 8 September 2025 it was closed")
+})
+
+test("a place outside the reports is not called dry", async () => {
+  const { text, view } = await ask({ topic: "place" })
+  expect(text).toBe(
+    "That place is not among the 31 places in the news reports Raasta uses. This does not mean that it stays dry.",
+  )
+  expect(view).toBeNull()
+})
+
+test("a bridge is answered in the words of the bridge table", async () => {
+  const jhakarkati = await ask({ topic: "bridge", bridgeId: "jhakarkati", stormId: "juhi-only" })
+  expect(jhakarkati.text).toBe(
+    "The result for Jhakarkati Flyover is too close to call with only Juhi Khalwa closed: the four traffic settings " +
+      "disagree. The news reported a jam there on 8 September 2025.",
+  )
+  expect(jhakarkati.at).toEqual(city.bridges.find((bridge) => bridge.id === "jhakarkati")!.at)
+  expect((await ask({ topic: "bridge", bridgeId: "naya" })).text).toMatch(
+    /^Naya Flyover gains more traffic than any other bridge in the storm of 8 September 2025/,
+  )
+  expect((await ask({ topic: "bridge", bridgeId: "jhakarkati" })).text).toMatch(/^Jhakarkati Flyover loses traffic/)
+})
+
+test("questions about now or tomorrow are refused, and say why", async () => {
+  const { text, stormId, view } = await ask({ topic: "live", spotId: "juhi-khalwa" })
+  expect(text).toBe(
+    "Raasta does not know what is flooded now and makes no forecast. It is a planning model built on five storms of " +
+      "2025. In those storms, Juhi Khalwa underpass was reported under water 4 times.",
+  )
+  expect([stormId, view]).toEqual([null, null])
+})
+
+test("trust and duty questions open their page", async () => {
+  const trust = await ask({ topic: "tests" })
+  expect(trust.view).toBe("tests")
+  expect(trust.text).toMatch(/^4 of 5 checks passed/)
+  const duty = await ask({ topic: "duty", stormId: "2025-07-05" })
+  expect([duty.view, duty.stormId]).toEqual(["duty", "2025-07-05"])
+})
+
+test("anything else gets a list of what can be asked, in both languages", async () => {
+  expect((await ask({})).text).toMatch(/^Raasta cannot answer that\./)
+  expect((await ask({ language: "hi" })).text).not.toMatch(/[A-Za-z]/)
+})

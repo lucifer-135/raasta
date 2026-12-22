@@ -1,3 +1,4 @@
+import { BRIDGES } from "../ask/question"
 import type { BridgeResult, City, Repair, StormRuns } from "../data/types"
 import { PLANNED_BRIDGE_SPOT } from "../map/bridges"
 
@@ -23,7 +24,7 @@ export function bridgeVerdict({ agreed, gain, rank }: Omit<BridgeResult, "id">, 
   return { model, news: reportedAs ?? "Not named", match }
 }
 
-export type BridgeRow = { id: string; name: string; verdict: Verdict }
+export type BridgeRow = { id: string; name: string; nameHi: string; verdict: Verdict }
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
@@ -39,24 +40,39 @@ export function bridgeRows(city: Pick<City, "bridges" | "spots">, results: Bridg
     if (!bridge) throw new Error(`city.json has no bridge called ${result.id}.`)
     const reportedAs = withNews ? bridge.reportedAs : null
     if (!result.agreed && !reportedAs) continue
-    const name = bridge.name || describePlace(city, bridge.at)
+    const { name, nameHi } = bridge.name
+      ? { name: bridge.name, nameHi: BRIDGES[bridge.id]?.hi ?? bridge.name }
+      : describePlace(city, bridge.at)
     // One unnamed road crosses two railway lines, and both crossings get the same description.
     if (!bridge.name && rows.some((row) => row.name === name)) continue
-    rows.push({ id: bridge.id, name, verdict: bridgeVerdict(result, reportedAs) })
+    rows.push({ id: bridge.id, name, nameHi, verdict: bridgeVerdict(result, reportedAs) })
   }
   return rows
 }
 
-const DIRECTIONS = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"]
+const DIRECTIONS = [
+  ["east", "पूर्व"],
+  ["north-east", "उत्तर-पूर्व"],
+  ["north", "उत्तर"],
+  ["north-west", "उत्तर-पश्चिम"],
+  ["west", "पश्चिम"],
+  ["south-west", "दक्षिण-पश्चिम"],
+  ["south", "दक्षिण"],
+  ["south-east", "दक्षिण-पूर्व"],
+]
 
 /** OpenStreetMap has no name for some bridges, so they are found from the underpass instead. */
-function describePlace(city: Pick<City, "spots">, [east, north]: [number, number]): string {
+function describePlace(city: Pick<City, "spots">, [east, north]: [number, number]) {
   const underpass = city.spots.find((spot) => spot.id === PLANNED_BRIDGE_SPOT)
   if (!underpass) throw new Error(`city.json has no spot called ${PLANNED_BRIDGE_SPOT}.`)
   const [x, y] = underpass.lines[0]
   const eighth = Math.round(Math.atan2(north - y, east - x) / (Math.PI / 4))
-  const km = Math.hypot(east - x, north - y) / 1000
-  return `Unnamed bridge ${km.toFixed(1)} km ${DIRECTIONS[(eighth + 8) % 8]} of Juhi Khalwa`
+  const km = (Math.hypot(east - x, north - y) / 1000).toFixed(1)
+  const [direction, directionHi] = DIRECTIONS[(eighth + 8) % 8]
+  return {
+    name: `Unnamed bridge ${km} km ${direction} of Juhi Khalwa`,
+    nameHi: `जूही खलवा से ${km} किमी ${directionHi} का एक बिना नाम का पुल`,
+  }
 }
 
 /** The one repair every setting puts first, or null, and the spots that stay too close to call. */

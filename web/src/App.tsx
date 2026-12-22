@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
+import type { Answer } from "./ask/answer"
 import { loadBuildings, loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
 import { MapView } from "./map/MapView"
+import { AskBox } from "./panels/AskBox"
 import { DutySheet } from "./panels/DutySheet"
 import { buildDutySheet } from "./panels/dutyContent"
 import { ReportBox } from "./panels/ReportBox"
@@ -34,11 +36,21 @@ export default function App() {
   const canDrawMap = useMemo(hasWebGL2, [mapBuild])
   const reporting = story.view === "report"
   const draftAt = useMemo(() => (city && reporting ? locationPoint(city, location) : null), [city, reporting, location])
-  const openedFrom = useRef<HTMLButtonElement | null>(null)
+  const [lookAt, setLookAt] = useState<[number, number] | null>(null)
+  const openedFrom = useRef<HTMLElement | null>(null)
+  const questionInput = useRef<HTMLInputElement>(null)
   const closeView = () => {
     dispatch({ type: "show", view: "map" })
     // The button that was pressed disappears with its page, so the keyboard goes back to where it came from.
     openedFrom.current?.focus()
+  }
+  const showAnswer = ({ stormId, view, at }: Answer) => {
+    if (stormId && stormId !== story.stormId) dispatch({ type: "chooseStorm", stormId })
+    if (stormId && view === "map") dispatch({ type: "play" })
+    else if (view) dispatch({ type: "show", view })
+    openedFrom.current = questionInput.current
+    // A copy, so that asking about the same place again moves the map back to it.
+    if (at) setLookAt([...at])
   }
   const placeReport = useCallback((at: [number, number]) => setLocation({ kind: "map", at }), [])
 
@@ -97,6 +109,7 @@ export default function App() {
         covered={story.view === "duty" || story.view === "tests"}
         reports={added}
         draftAt={draftAt}
+        lookAt={lookAt}
         onPick={reporting && location.kind === "map" ? placeReport : null}
         onLost={rebuildMap}
       />
@@ -183,7 +196,15 @@ export default function App() {
             runs={shownRuns}
             underpassRuns={underpassRuns}
             dispatch={dispatch}
-          />
+          >
+            <AskBox
+              city={city}
+              shownStormId={story.stormId}
+              showSaved={story.phase === "normal"}
+              input={questionInput}
+              onAnswer={showAnswer}
+            />
+          </StormPanel>
         )}
         {/* Hidden rather than removed, so a half-checked report survives a look at the storm. */}
         {city && (

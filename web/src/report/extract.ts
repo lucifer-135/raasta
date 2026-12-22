@@ -6,7 +6,7 @@ export const MAX_REPORT_LENGTH = 2000
 /** In characters of base64. The app sends far less; Vercel refuses a request above 4.5 MB. */
 export const MAX_PHOTO_LENGTH = 4_000_000
 
-const MODEL = "gemma-4-31b-it"
+export const MODEL_SETTINGS = { model: "gemma-4-31b-it", temperature: 0 }
 
 const SERVICE_URL = "https://api.prod.adaptionlabs.ai/api/v1/responses"
 
@@ -22,8 +22,7 @@ Reply with one JSON object and nothing else:
 /** The request body for the model. The service has no setting that forces JSON, so the instructions ask for it. */
 export function buildRequest(report: string) {
   return {
-    model: MODEL,
-    temperature: 0,
+    ...MODEL_SETTINGS,
     max_output_tokens: 300,
     instructions: INSTRUCTIONS,
     input: `<report>\n${report}\n</report>`,
@@ -42,8 +41,7 @@ If the photo has no readable text, reply ${NO_TEXT}.`
 /** The request body that turns a photo into text. The reader above then works on that text, after the user has checked it. */
 export function buildPhotoRequest(photo: string) {
   return {
-    model: MODEL,
-    temperature: 0,
+    ...MODEL_SETTINGS,
     max_output_tokens: 1500,
     instructions: PHOTO_INSTRUCTIONS,
     input: [
@@ -82,7 +80,8 @@ export async function askPhotoText(photo: string, key: string, signal?: AbortSig
   return text === NO_TEXT ? "" : text.slice(0, MAX_REPORT_LENGTH)
 }
 
-async function callService(body: object, key: string, signal?: AbortSignal): Promise<string> {
+/** Sends one request to the model and returns its text. */
+export async function callService(body: object, key: string, signal?: AbortSignal): Promise<string> {
   const response = await fetch(SERVICE_URL, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },

@@ -151,3 +151,25 @@ test("photos and reports share one request limit", async () => {
   }
   expect((await POST(send({ photo }))).status).toBe(429)
 })
+
+test("a question comes back as a topic and the ids the app knows", async () => {
+  const sorted = { language: "hi", topic: "place", storm: null, place: "fazalganj", bridge: "london-bridge" }
+  service.mockImplementation(async () => modelReply(JSON.stringify(sorted)))
+  const response = await POST(send({ question: "फजलगंज में कितनी बार पानी भरा?" }))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    language: "hi",
+    topic: "place",
+    stormId: null,
+    spotId: "fazalganj",
+    bridgeId: null,
+  })
+  const sent = JSON.parse(String(service.mock.calls[0][1]?.body))
+  expect(sent).toMatchObject({ model: "gemma-4-31b-it", temperature: 0 })
+  expect(sent.input).toContain("फजलगंज में कितनी बार पानी भरा?")
+})
+
+test("empty and over-long questions return 400", async () => {
+  for (const question of ["", "  ", "अ".repeat(301), 5]) expect((await POST(send({ question }))).status).toBe(400)
+  expect(service).not.toHaveBeenCalled()
+})

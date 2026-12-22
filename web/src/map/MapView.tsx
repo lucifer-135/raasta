@@ -20,6 +20,8 @@ const PHONE_WIDTH = 500
 const PHONE_START_ZOOM = 12.35
 // Slowed spots are many; their labels appear only once the map is close enough to separate them.
 const SLOWED_LABEL_ZOOM = 13.8
+// Close enough to read the labels around a place the user asked about.
+const LOOK_ZOOM = 14.4
 const DRY_VIEW = { pitch: 45, bearing: 0 }
 const STORM_VIEW = { pitch: 62, bearing: -18 }
 
@@ -39,6 +41,8 @@ type Props = {
   /** Reports the user added, and the one still being checked. */
   reports: { place: string; at: [number, number] }[]
   draftAt: [number, number] | null
+  /** The place an answer is about. A new value moves the map there once. */
+  lookAt: [number, number] | null
   /** Set while a click on the map should place a report. */
   onPick: ((at: [number, number]) => void) | null
   /** The browser took the graphics context away, and this map cannot draw again. */
@@ -63,12 +67,14 @@ export function MapView({
   covered,
   reports,
   draftAt,
+  lookAt,
   onPick,
   onLost,
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState<{ map: Map; layer: SceneLayer } | null>(null)
   const shownStorm = useRef<string | null>(null)
+  const lookedAt = useRef<[number, number] | null>(null)
   const pins = useRef(new Set<Pin>())
   // On a phone the open key would cover most of the map, and the zoom buttons would cover the labels.
   const [startsOnPhone] = useState(() => window.innerWidth <= PHONE_WIDTH)
@@ -137,8 +143,14 @@ export function MapView({
 
   useEffect(() => {
     if (!ready) return
-    ready.map.easeTo({ ...(playing ? STORM_VIEW : DRY_VIEW), duration: prefersReducedMotion() ? 0 : 1800 })
-  }, [ready, playing])
+    const target = lookAt === lookedAt.current ? null : lookAt
+    lookedAt.current = lookAt
+    ready.map.easeTo({
+      ...(playing ? STORM_VIEW : DRY_VIEW),
+      ...(target && { center: toLngLat(...target), zoom: LOOK_ZOOM }),
+      duration: prefersReducedMotion() ? 0 : 1800,
+    })
+  }, [ready, playing, lookAt])
 
   useEffect(() => {
     if (!ready) return

@@ -1,4 +1,4 @@
-import { useState, type Dispatch } from "react"
+import { useState, type Dispatch, type ReactNode } from "react"
 import type { City, Report, Storm, StormRuns } from "../data/types"
 import { BRIDGE_STORM, JUHI_ONLY } from "../story/scenarios"
 import type { Story, StoryAction } from "../story/story"
@@ -13,10 +13,12 @@ type Props = {
   runs: StormRuns | null
   underpassRuns: StormRuns | null
   dispatch: Dispatch<StoryAction>
+  /** Stands under the opening sentence. */
+  children: ReactNode
 }
 
 /** Everything the app says about the chosen storm. The findings appear once the storm is played. */
-export function StormPanel({ city, storm, story, runs, underpassRuns, dispatch }: Props) {
+export function StormPanel({ city, storm, story, runs, underpassRuns, dispatch, children }: Props) {
   const played = story.phase === "storm"
   const juhiOnly = storm.id === JUHI_ONLY
   const repair = repairVerdict(runs?.repairs ?? [])
@@ -25,6 +27,7 @@ export function StormPanel({ city, storm, story, runs, underpassRuns, dispatch }
     <section aria-labelledby="storm-title">
       <h1 id="storm-title">{storm.title}</h1>
       <p className="lead">{leadText(storm, played, juhiOnly)}</p>
+      {children}
       {played && runs && (
         <>
           <TripTime change={tripChange(runs, story.fixedSpotId, juhiOnly ? "closure" : "storm")} />
