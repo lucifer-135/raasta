@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import type { City, Report, RunData } from "../data/types"
 import { middlePoint, toLngLat, toMetres } from "./geometry"
 import { PLANNED_BRIDGE_SPOT } from "./bridges"
-import { MAX_MINUTES } from "./hills"
 import { arrange } from "./labels"
+import { MapKey } from "./MapKey"
 import { SceneLayer } from "./SceneLayer"
 import { ATTRIBUTION, makeStyle } from "./style"
 
@@ -237,54 +237,12 @@ export function MapView({
   return (
     <>
       <div ref={container} className="map" aria-label="Map of Kanpur roads" role="region" />
-      <details className="legend" open={!startsOnPhone}>
-        <summary>Map key</summary>
-        <ul aria-label="Map key">
-          {playing && (
-            <>
-              <li>
-                <span className="swatch closed" /> Closed road
-              </li>
-              <li>
-                <span className="swatch slowed" /> Slowed road
-              </li>
-              <li>
-                <span className="swatch water" /> Water: a reported place, not how far it spread
-              </li>
-            </>
-          )}
-          {plannedBridge && (
-            <li>
-              <span className="swatch planned" /> Planned bridge, roughly where it would stand
-            </li>
-          )}
-          <li>
-            <span className="swatch traffic" /> Trips {playing ? "the flood sends" : "this flood would send"} another way
-          </li>
-          <li>
-            <span className="swatch home" />
-            <span>
-              <span className="detail">Homes: one light for every </span>
-              {city.homes.peoplePerLight} people
-            </span>
-          </li>
-          <li>
-            <span className="swatch rail" /> Railway and bridges. They and the buildings are drawn taller than they are
-          </li>
-          {playing && (
-            <li>
-              <span className="swatch hill" />
-              <span>
-                Raised ground: minutes the flood adds to trips from homes there.{" "}
-                <span className="detail">
-                  Each line is 1 minute, each thick line 5, and it stops at {MAX_MINUTES}.{" "}
-                </span>
-                It is not land height.
-              </span>
-            </li>
-          )}
-        </ul>
-      </details>
+      <MapKey
+        playing={playing}
+        plannedBridge={plannedBridge}
+        peoplePerLight={city.homes.peoplePerLight}
+        startsOpen={!startsOnPhone}
+      />
     </>
   )
 }

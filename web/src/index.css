@@ -252,72 +252,52 @@ button:disabled {
 }
 
 .legend ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 0.75rem;
   margin: 0;
-  padding: 0 0.75rem 0.7rem;
+  padding: 0 0.75rem 0.5rem;
   list-style: none;
 }
 
 .legend li {
   display: grid;
-  grid-template-columns: 1.6rem minmax(0, 1fr);
-  gap: 0.55rem;
+  grid-column: 1 / -1;
+  grid-template-columns: 2.7rem minmax(0, 1fr);
+  gap: 0.6rem;
   align-items: center;
+  color: var(--muted);
 }
 
-.legend li + li {
-  margin-top: 0.35rem;
+.legend li.short {
+  grid-column: auto;
 }
 
-.swatch {
+.legend strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A small piece of the map. */
+.legend svg {
   display: block;
-  height: 4px;
-  border-radius: 1px;
-}
-
-.swatch.closed {
-  height: 6px;
-  background: var(--closed);
-}
-
-.swatch.slowed {
-  background: var(--slowed);
-}
-
-.swatch.water {
-  height: 9px;
-  border: 1px solid var(--glint);
+  width: 100%;
   border-radius: 5px;
-  background: var(--water);
+  background: color-mix(in srgb, var(--ground) 60%, var(--raised));
 }
 
-.swatch.home {
-  justify-self: center;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--home);
-  box-shadow: 0 0 5px 1px var(--home);
+.legend .ripple {
+  fill: none;
+  stroke: var(--glint);
+  stroke-linecap: round;
+  stroke-width: 1.2;
 }
 
-.swatch.planned {
-  height: 6px;
-  background: var(--planned);
-}
-
-.swatch.traffic {
-  background: repeating-linear-gradient(90deg, transparent 0, var(--traffic) 10px, transparent 10px 13px);
-}
-
-.swatch.rail {
-  height: 6px;
-  border-bottom: 3px solid color-mix(in srgb, var(--rail) 45%, black);
-  background: var(--rail);
-}
-
-.swatch.hill {
-  height: 14px;
-  background: linear-gradient(0deg, var(--delayLow), var(--delayHigh));
-  clip-path: polygon(0 100%, 45% 0, 100% 100%);
+.legend p {
+  margin: 0;
+  padding: 0 0.75rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib {
@@ -1196,12 +1176,10 @@ button:disabled {
   .legend {
     left: 8px;
     bottom: 26px;
+    max-width: calc(100% - 72px); /* clear of the zoom buttons */
     max-height: calc(100% - 34px);
     overflow-y: auto;
-  }
-
-  .legend .detail {
-    display: none;
+    background: color-mix(in srgb, var(--frame) 96%, transparent);
   }
 
   .spot-label.closed {

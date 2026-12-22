@@ -70,9 +70,13 @@ test("the key says what the lights are and what the water does not show", async 
   await expect(key).toContainText("Homes: one light for every 100 people")
   await expect(key).not.toContainText("Water")
   await expect(key).toContainText("the buildings are drawn taller than they are")
+  await expect(page.getByText("Windows, shops and trees are only decoration.")).toBeVisible()
   await expect(page.getByText("© OpenStreetMap contributors, Google Open Buildings, WorldPop").first()).toBeVisible()
   await page.getByRole("button", { name: "Play the storm" }).click()
   await expect(key).toContainText("Water: a reported place, not how far it spread")
+  // Every line has its own picture of what it looks like on the map.
+  await expect(key.getByRole("listitem")).toHaveCount(7)
+  expect(await key.locator("li > svg").count()).toBe(7)
 })
 
 test("the compass button shows the map from above, and in 3D again", async ({ page }) => {
