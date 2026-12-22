@@ -8,7 +8,8 @@ function localFunction(): Plugin {
     name: "local-extract-function",
     apply: "serve",
     configureServer(server) {
-      process.env.ADAPTION_API_KEY ??= loadEnv(server.config.mode, "..", "ADAPTION_").ADAPTION_API_KEY
+      // Setting an environment variable to undefined would store the text "undefined" as the key.
+      process.env.ADAPTION_API_KEY ??= loadEnv(server.config.mode, "..", "ADAPTION_").ADAPTION_API_KEY ?? ""
       server.middlewares.use("/api/extract", async (incoming, outgoing) => {
         const chunks: Buffer[] = []
         for await (const chunk of incoming) chunks.push(chunk)
