@@ -2,11 +2,13 @@ import json
 
 import numpy as np
 import pytest
+import rasterio
 
 from raasta.checks import load_city
 from raasta.export import TRIP_POINTS, _shape_points, bridge_agreed, export_all, make_layout, run_data
 from raasta.trips import SETTINGS, road_state, simulate
 from square import edge, node, square_osm, track, write_people
+from test_buildings import corner_of, write_raster
 from test_places import box, spot, write_places
 
 ON_A_TRUNK_ROAD = box(-4600, -50, -4400, 50)
@@ -29,10 +31,16 @@ def city(tmp_path):
     roads = square_osm() | {"osm3s": {"timestamp_osm_base": "2026-12-20T18:31:21Z"}}
     yard = track((-6000, 520), (-5500, 520)) | {"tags": {"railway": "rail", "service": "yard"}}
     rail = {"elements": [track((-6000, 500), (-3000, 500)), yard]}
-    files = {"roads.json": roads, "rail.json": rail, "river.json": {"elements": []}}
+    # The wide river is mapped as an area of water too, and the narrow one is only a line.
+    wide, narrow = (track((-8000, y), (-6000, y)) | {"tags": {"waterway": "river"}} for y in (3000, -3000))
+    bank = track((-8100, 2800), (-5900, 2800), (-5900, 3200), (-8100, 3200), (-8100, 2800)) | {"tags": {"natural": "water"}}
+    files = {"roads.json": roads, "rail.json": rail, "river.json": {"elements": [wide, narrow]}, "land.json": {"elements": [bank]}}
     for name, content in files.items():
         (raw / name).write_text(json.dumps(content), encoding="utf-8")
     write_people(raw / "ind_ppp_2020_constrained.tif", [[600]], west=-5000, north=100)
+    house = np.zeros((2, 63, 63), "uint8")
+    house[:, 28:35, 40:47] = [[[20]], [[90]]]
+    write_raster(raw / "buildings.tif", house, corner_of(-5030, 530))
     return load_city(tmp_path)
 
 
@@ -122,6 +130,10 @@ def test_map_shows_running_lines_but_not_yard_tracks(exported):
     assert city["rail"] == [[-6000, 500, -3000, 500]]
 
 
+def test_a_river_mapped_as_water_is_not_drawn_again_as_a_line(exported):
+    assert exported[0]["river"] == [[-8000, -3000, -6000, -3000]]
+
+
 def test_a_drawn_trip_keeps_to_its_road():
     # A long way east with a short step south, which evenly spaced points would cut across.
     route = np.array([[100 * i, 0] for i in range(31)] + [[3000, -100]] + [[3100 + 100 * i, -100] for i in range(30)])
@@ -142,3 +154,16 @@ def test_the_city_carries_a_light_for_every_100_people(exported):
     assert city["homes"]["peoplePerLight"] == 100
     assert len(city["homes"]["at"]) == 6 * 2
     assert all(isinstance(metres, int) for metres in city["homes"]["at"])
+
+
+def test_the_map_gets_its_buildings_and_the_place_of_its_ground_picture(exported, tmp_path):
+    ground = exported[0]["ground"]
+    raw = (tmp_path / "web/buildings.bin").read_bytes()
+    blocks = np.frombuffer(raw, dtype=[("at", "<i2", 2), ("side", "u1"), ("height", "u1"), ("turn", "u1"), ("free", "u1")])
+    assert len(blocks) > 0
+    assert blocks["at"] == pytest.approx(np.full((len(blocks), 2), [-4856, 404]), abs=14)
+    assert set(blocks["height"]) == {20}
+    with rasterio.open(tmp_path / "web/ground.png") as picture:
+        assert (picture.width, picture.height) == (ground["cols"], ground["rows"])
+        east, north = (int((metres - ground[side]) / ground["cellM"]) for metres, side in ((-4950, "west"), (50, "south")))
+        assert picture.read(3)[ground["rows"] - 1 - north, east] > 0  # the 600 people of the raster live here

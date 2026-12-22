@@ -1,5 +1,6 @@
 """Puts the people of a population raster on the road network, and on the map as lights."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -39,8 +40,16 @@ def home_lights(raster: Path, people_per_light: int) -> NDArray[np.float64]:
     return to_xy(lat, lon)
 
 
-def beside_roads(points: NDArray, net: Network) -> NDArray[np.float64]:
-    """Moves each point to the side of the nearest road, so that the lights line the streets as homes do."""
+@dataclass(frozen=True)
+class NearestRoads:
+    """For each place, the closest point on any road and the direction to the left of that road."""
+
+    distance: NDArray[np.float64]
+    point: NDArray[np.float64]
+    left: NDArray[np.float64]
+
+
+def nearest_roads(points: NDArray, net: Network) -> NearestRoads:
     start, end = net.node_xy[net.edges[:, 0]], net.node_xy[net.edges[:, 1]]
     steps = np.maximum(1, np.ceil(np.hypot(*(end - start).T) / ROAD_STEP_M)).astype(int)
     edge = np.repeat(np.arange(len(steps)), steps)
@@ -50,9 +59,15 @@ def beside_roads(points: NDArray, net: Network) -> NDArray[np.float64]:
     distance, nearest = cKDTree(on_road).query(points)
     along = (end - start)[edge[nearest]]
     left = np.stack([-along[:, 1], along[:, 0]], axis=1) / np.hypot(*along.T)[:, None]
-    side = np.where(((points - on_road[nearest]) * left).sum(axis=1) < 0, -1, 1)
-    moved = on_road[nearest] + left * (side * BESIDE_ROAD_M)[:, None]
-    return np.where(distance[:, None] <= FAR_FROM_ROADS_M, moved, points)
+    return NearestRoads(distance, on_road[nearest], left)
+
+
+def beside_roads(points: NDArray, net: Network) -> NDArray[np.float64]:
+    """Moves each point to the side of the nearest road, so that the lights line the streets as homes do."""
+    roads = nearest_roads(points, net)
+    side = np.where(((points - roads.point) * roads.left).sum(axis=1) < 0, -1, 1)
+    moved = roads.point + roads.left * (side * BESIDE_ROAD_M)[:, None]
+    return np.where(roads.distance[:, None] <= FAR_FROM_ROADS_M, moved, points)
 
 
 def _cells_with_people(raster: Path) -> tuple[NDArray[np.float64], NDArray, NDArray, Affine]:

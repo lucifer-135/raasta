@@ -15,7 +15,7 @@ WEB_DATA_DIR = Path(__file__).parents[2] / "web" / "public" / "data"
 def main() -> None:
     parser = argparse.ArgumentParser(prog="raasta", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("fetch", help="download roads, railways and rivers from OpenStreetMap")
+    commands.add_parser("fetch", help="download the map from OpenStreetMap and building heights from Google")
     check = commands.add_parser("check", help="test the model, and fail if the stop rule fails")
     check.add_argument("--only", choices=("junctions", "bridges", "first_repair", "jams"))
     commands.add_parser("export", help="write the files the browser shows")

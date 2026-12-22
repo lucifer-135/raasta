@@ -12,7 +12,10 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from raasta.buildings import building_blocks, write_blocks
 from raasta.checks import PEOPLE_RASTER, SEED, City, carriageway_share
+from raasta.fetch import BUILDINGS
+from raasta.ground import GroundShape, ground_bands, is_mostly_water, write_ground
 from raasta.network import ROAD_CLASSES, Network, to_xy
 from raasta.population import beside_roads, home_lights
 from raasta.scenarios import JUHI_ONLY, NORMAL, Job, run_many, storm_state
@@ -25,6 +28,8 @@ TRIPS_PER_DESTINATION = 3
 DESTINATION_ATTEMPTS = 400
 CELL_M = 250
 PEOPLE_PER_LIGHT = 100
+GROUND_CELL_M = 20
+GROUND_MARGIN_M = 1500  # the map slopes the raised ground down to nothing in this strip
 SOUTH_WEST, NORTH_EAST = (26.38, 80.22), (26.54, 80.42)
 MAIN_ROADS = ROAD_CLASSES.index("tertiary")
 ROUTE_SETTING = SETTINGS[0]  # best_fit draws the sample trips
@@ -135,10 +140,22 @@ def export_all(
 
 
 def export_city(city: City, out_dir: Path) -> Layout:
-    """Writes city.json, which does not depend on any traffic run."""
+    """Writes the files that do not depend on any traffic run: city.json, ground.png and buildings.bin."""
     flooded = np.unique(np.concatenate([spot.edges for spot in city.places.spots.values()]))
     layout = make_layout(city.net, flooded)
-    _write(out_dir / "city.json", _city_json(city, layout))
+    raw = city.data_dir / "raw"
+    homes = beside_roads(home_lights(city.data_dir / PEOPLE_RASTER, PEOPLE_PER_LIGHT), city.net)
+    ground = GroundShape(
+        west=layout.west - GROUND_MARGIN_M,
+        south=layout.south - GROUND_MARGIN_M,
+        cell_m=GROUND_CELL_M,
+        cols=(layout.cols * CELL_M + 2 * GROUND_MARGIN_M) // GROUND_CELL_M,
+        rows=(layout.rows * CELL_M + 2 * GROUND_MARGIN_M) // GROUND_CELL_M,
+    )
+    bands = ground_bands(raw / "land.json", homes, ground)
+    _write(out_dir / "city.json", _city_json(city, layout, homes, ground, bands[0]))
+    write_ground(out_dir / "ground.png", bands)
+    write_blocks(out_dir / "buildings.bin", building_blocks(raw / BUILDINGS, city.net))
     return layout
 
 
@@ -258,7 +275,7 @@ def _delay_by_cell(layout: Layout, result: RunResult, normal: RunResult) -> NDAr
     return np.divide(total, weights, out=np.zeros(size), where=weights > 0)
 
 
-def _city_json(city: City, layout: Layout) -> dict:
+def _city_json(city: City, layout: Layout, homes: NDArray, ground: GroundShape, water: NDArray) -> dict:
     net, places, raw = city.net, city.places, city.data_dir / "raw"
     roads_file = json.loads((raw / "roads.json").read_text(encoding="utf-8"))
     xy = net.node_xy
@@ -276,12 +293,18 @@ def _city_json(city: City, layout: Layout) -> dict:
         "streets": [_flat(xy[nodes]) for nodes in layout.street_paths],
         # Yard, siding and spur tracks bunch into a dark mass on the map and carry no through traffic.
         "rail": _lines(raw / "rail.json", lambda tags: tags.get("railway") == "rail" and "service" not in tags),
-        "river": _lines(raw / "river.json", lambda tags: "waterway" in tags),
+        # A wide river is already in the picture of the ground, as an area.
+        "river": [
+            line
+            for line in _lines(raw / "river.json", lambda tags: "waterway" in tags)
+            if not is_mostly_water(np.reshape(line, (-1, 2)), water, ground)
+        ],
         "homes": {
             "peoplePerLight": PEOPLE_PER_LIGHT,
-            "at": _flat(beside_roads(home_lights(city.data_dir / PEOPLE_RASTER, PEOPLE_PER_LIGHT), net)),
+            "at": _flat(homes),
         },
         "grid": {"west": layout.west, "south": layout.south, "cellM": CELL_M, "cols": layout.cols, "rows": layout.rows},
+        "ground": {"west": ground.west, "south": ground.south, "cellM": ground.cell_m, "cols": ground.cols, "rows": ground.rows},
         "bridges": [
             {
                 "id": c.id,
