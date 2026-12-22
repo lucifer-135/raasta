@@ -16,11 +16,12 @@ A list of waterlogged places leaves out those bridges. Raasta is meant for a mun
 
 ## What it does
 
-- **Plays a storm.** Choose one of five storms from 2025. The reported roads close or slow down, traffic moves to other roads, and the ground rises where trips take longer.
+- **Plays a storm.** Choose one of five storms from 2025. The reported roads close or slow down, traffic moves to other roads, and the ground rises where trips take longer. The city is drawn at night in 3D, with its rivers, lakes and parks, and with building heights estimated from satellite images. Buildings, bridges and the railway are drawn taller than they are.
 - **Compares the model with the news.** Each bridge shows what the model says beside what was reported, including the misses.
 - **Names one place to fix first.** You can open the planned bridge at Juhi Khalwa and watch the delay fall. If the model's four traffic settings disagree, the app says "too close to call".
-- **Prints a duty sheet.** One A4 page lists where to pump first, which bridges need traffic staff, and the news sources.
-- **Reads flood reports.** Paste a report in Hindi or English, or choose a photo of one. The app fills in the place, date and depth, and you check them before the report goes on the map.
+- **Answers questions in Hindi and English.** Ask where the traffic goes or how often a place flooded. The map moves to the answer. An AI model only sorts the question; the app writes every sentence from its stored results. It says so when it cannot answer, for example when you ask what is flooded now.
+- **Prints a duty sheet.** One A4 page, in Hindi or English, lists where to pump first, which bridges need traffic staff, and the news sources.
+- **Reads flood reports.** Paste a report in Hindi or English, or choose a close photo of one news story. The app fills in the place, date and depth, and you check them before the report goes on the map.
 - **Shows its test results.** "How we tested" lists every check, with the missed one first.
 
 ![The duty sheet for a storm like 8 September 2025.](docs/images/duty-sheet.jpg)
@@ -31,9 +32,9 @@ A list of waterlogged places leaves out those bridges. Raasta is meant for a mun
 Python, run ahead of time               Browser
 OpenStreetMap roads                     static files
 + WorldPop population                     -> 3D map and moving traffic
-+ flooded places from the news            -> bridge comparison, repairs, duty sheet
++ flooded places from the news            -> bridge comparison, repairs, answers, duty sheet
   -> traffic in each storm              One server function
-  -> traffic after each repair            -> report or photo to text and fields
+  -> traffic after each repair            -> report, photo or question to text and fields
   -> checks
 ```
 
@@ -41,11 +42,11 @@ Trips start where people live, and more of them end near the city centre. A road
 
 Each storm is calculated under four traffic settings. They differ in how far people travel, how strongly the centre draws them, how much through traffic there is and how widely drivers spread out. The app states a finding only if all four agree.
 
-All results are calculated ahead of time and saved as files. The app needs no map tiles, fonts or other online services. Only reading a new report or photo needs a connection.
+All results are calculated ahead of time and saved as files. The app needs no map tiles, fonts or other online services. Only a new report, photo or question needs a connection. Four saved questions work without one.
 
 ## How it was tested
 
-Four of the five checks passed. The targets were set before the checks ran.
+Six of the seven checks passed. The targets were set before the checks ran.
 
 | Check | Target | Result | |
 |---|---|---|---|
@@ -54,6 +55,8 @@ Four of the five checks passed. The targets were set before the checks ran.
 | Roads near reported jams gain more traffic than similar junctions | Score above 0.5 (chance), with p below 0.05, in all 4 settings | 0.69 to 0.85 | Passed |
 | Busy junctions in the model are busy in the city's own counts | Median rank correlation of at least 0.4 | 0.43, with half of the trials between 0.20 and 0.61 | Passed |
 | The report reader finds place, date and depth in Hindi news | At least 85% of fields right | 175 of 180 fields (97%) | Passed |
+| It does the same from close photos of made-up newspaper pages | At least 85% of fields right | 156 of 180 fields (87%) | Passed |
+| The question box understands Hindi and English questions | At least 90% of questions | 45 of 50 (90%) | Passed |
 
 Read these results with the following in mind:
 
@@ -62,9 +65,11 @@ Read these results with the following in mind:
 - **A simple rule does well too.** Picking the three bridges nearest to Juhi Khalwa finds two of the three in the news.
 - **The jam check is weaker away from the water.** Of the 12 jams that could be compared, 7 are beside a flooded road. With the other 5 alone, one of the four settings misses the target (p = 0.07).
 - **Most fields in the reader's test are empty.** Leaving every field blank would score 61%. The reader found 50 of 51 stated places and 20 of 20 stated depths, and it filled in 4 values that were not in the text. No sentence gave a full date, so reading dates is untested.
-- **Photo reading has no score.** It was tried on eight computer-drawn pictures, not on real camera photos.
+- **Photo reading is weaker than its score looks.** It got 33 of the 51 places and 18 of the 20 depths right, so every report has to be checked by eye. When the photo shows a whole page, it gets only 6 of the 51 places. The app therefore asks for one story in each photo.
+- **The photos are not real.** A program prints the test sentences in made-up newspaper pages and photographs them on a table in 3D, with folds, shadows, tilt and blur. No real phone photo was tested.
+- **The questions were written for this app.** They were not collected from people in Kanpur. The box recognised all 12 questions that it must not answer. The photo and question tests were scored once, after their instructions were final.
 
-The full record is in [`data/checks.json`](data/checks.json) and [`web/public/data/hindi_check.json`](web/public/data/hindi_check.json).
+The full record is in [`data/checks.json`](data/checks.json), and in the files ending in `_check.json` in [`web/public/data/`](web/public/data/).
 
 ## Limits
 
@@ -85,9 +90,9 @@ npm ci
 npm run dev
 ```
 
-Open the address that Vite prints. The map, duty sheet and test page work straight away, and so do the saved example reports.
+Open the address that Vite prints. The map, duty sheet and test page work straight away, and so do the saved examples and questions.
 
-To read new reports and photos, create an [Adaption](https://adaptionlabs.ai/) API key. Copy `.env.example` to `.env` in the project folder, put the key there and restart the app. The key stays on the server and is never sent to the browser.
+To read new reports, photos and questions, create an [Adaption](https://adaptionlabs.ai/) API key. Copy `.env.example` to `.env` in the project folder, put the key there and restart the app. The key stays on the server and is never sent to the browser.
 
 ## Run the tests
 
@@ -108,7 +113,7 @@ uv run pytest
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
 
-1. Download the roads, railways and rivers. Files that are already there are kept.
+1. Download the roads, railways, rivers, lakes and parks, and the Kanpur part of the building heights. Files that are already there are kept.
 
    ```sh
    cd pipeline
@@ -130,24 +135,28 @@ You need [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer.
 
 | Folder | Contents |
 |---|---|
-| `data/` | Flooded places, storms with their sources, bridges, jams, junction counts and check results |
+| `data/` | Flooded places, storms with their sources, bridges, jams, junction counts, labels for the AI tests and check results |
 | `pipeline/` | The traffic model, checks and export, in Python |
 | `web/src/map/` | The 3D map |
 | `web/src/panels/` | The side panel, report box, duty sheet and test page |
-| `web/api/` | The server function that reads reports and photos |
+| `web/src/ask/` | Questions and their answers |
+| `web/api/` | The server function that reads reports, photos and questions |
+| `web/scripts/` | Scoring of the AI model, and the made-up newspaper pages for the photo test |
 
 ## Use of AI
 
-**In the app.** Google's Gemma 4 31B model (`gemma-4-31b-it`), hosted by Adaption, reads reports and copies text out of photos. Reports and photos are sent to Adaption for this. The app does not store them. Photos are made smaller in the browser first, which also removes any location saved in the file. The traffic model and its findings use no AI.
+**In the app.** Google's Gemma 4 31B model (`gemma-4-31b-it`), hosted by Adaption, reads reports, copies text out of photos and sorts questions by topic, storm and place. Reports, photos and questions are sent to Adaption for this. The app does not store them. Photos are made smaller in the browser first, which also removes any location saved in the file. The traffic model and its findings use no AI.
 
-**In the making.** The code, tests and text were written with Claude Code, an AI coding assistant, under the direction of the entrant. The entrant chose the idea, the design and the claims, and confirmed the labels for the Hindi test.
+**In the making.** The code, tests and text were written with Claude Code, an AI coding assistant, under the direction of the entrant. The entrant chose the idea, the design and the claims, and confirmed the labels for the Hindi test. The questions and labels of the question test were written by Claude Code before the first run.
 
 ## Data and credits
 
-- Roads, railways and rivers: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License.
+- Roads, railways, rivers, lakes and parks: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License.
 - Population: [WorldPop](https://www.worldpop.org/) 2020, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The home lights on the map are calculated from it, one for every 100 people.
+- Building heights: Google [Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/), 2023, under CC BY 4.0, made from Copernicus Sentinel-2 images. W. Sirko, E. A. Brempong, J. T. C. Marcos, et al. "High-Resolution Building and Road Detection from Sentinel-2", [arXiv:2310.11622](https://arxiv.org/abs/2310.11622), 2023. The heights are estimates and only draw the city. The traffic model does not use them.
 - Junction counts: Kanpur Comprehensive Mobility Plan, draft, Urban Mass Transit Company Limited.
 - Storm reports: Amar Ujala and The Daily Jagran. [`data/storms.json`](data/storms.json) links to the report for each storm. The news text is not in the repository.
+- Font: [Anek Devanagari](https://github.com/EkType/Anek) by Ek Type, under the SIL Open Font License, from [Fontsource](https://fontsource.org/).
 - App: [React](https://react.dev/), [MapLibre GL JS](https://maplibre.org/), [Three.js](https://threejs.org/), [Vite](https://vite.dev/) and [TypeScript](https://www.typescriptlang.org/).
 - Model: [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) and [Rasterio](https://rasterio.readthedocs.io/).
 - Tests: [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/) and [pytest](https://pytest.org/).
