@@ -40,6 +40,30 @@ test("without WebGL 2 the storm picker still works", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "5 July 2025" })).toBeVisible()
 })
 
+test("the map comes back when the browser needs a while to give its graphics back", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof original>) {
+      return args[0] === "webgl2" && "graphicsGone" in window ? null : original.apply(this, args)
+    } as typeof original
+  })
+  await page.goto("/")
+  await page.getByRole("button", { name: "Play the storm" }).click()
+  await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/storm/none")
+  await page.locator(".map canvas").evaluate((element: HTMLCanvasElement) => {
+    const context = element.getContext("webgl2")!
+    Object.assign(window, { graphicsGone: true })
+    context.getExtension("WEBGL_lose_context")!.loseContext()
+  })
+  await expect(page.getByText("The app is trying to bring the map back.")).toBeVisible()
+  await expect(page.getByText("The map needs WebGL 2")).toHaveCount(0)
+  await expect(page.getByRole("heading", { name: "8 September 2025" })).toBeVisible()
+  await page.evaluate(() => Reflect.deleteProperty(window, "graphicsGone"))
+  await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/storm/none")
+  await expect(page.locator(".maplibregl-marker", { hasText: "Closed Juhi Khalwa" })).toBeVisible()
+  await expect(page.getByText("The app is trying to bring the map back.")).toHaveCount(0)
+})
+
 test("the map stops drawing while a sheet covers it, and starts again after", async ({ page }) => {
   await page.addInitScript(() => {
     const counted = window as typeof window & { draws: number }

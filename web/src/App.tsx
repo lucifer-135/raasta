@@ -17,6 +17,7 @@ import { currentRun, initialStory, movedOn, storyReducer, type Story } from "./s
 import { useBackButton } from "./story/useBackButton"
 
 const hasWebGL2 = () => document.createElement("canvas").getContext("webgl2") !== null
+const MAP_RETRY_MS = 2000
 
 const PAGES: { view: Exclude<Story["view"], "map">; title: string }[] = [
   { view: "report", title: "Add a report" },
@@ -38,6 +39,13 @@ export default function App() {
   // A driver reset takes the graphics context away for good, so the map is then built again.
   const [mapBuild, rebuildMap] = useReducer((build: number) => build + 1, 0)
   const canDrawMap = useMemo(hasWebGL2, [mapBuild])
+  const lostMap = mapBuild > 0 && !canDrawMap
+  // Right after a reset the browser may refuse a new context for a while, so the app keeps asking.
+  useEffect(() => {
+    if (!lostMap) return
+    const retry = setTimeout(rebuildMap, MAP_RETRY_MS)
+    return () => clearTimeout(retry)
+  }, [lostMap, mapBuild])
   const reporting = story.view === "report"
   const draftAt = useMemo(() => (city && reporting ? locationPoint(city, location) : null), [city, reporting, location])
   const [sheetLanguage, setSheetLanguage] = useState<Language>("en")
@@ -117,6 +125,13 @@ export default function App() {
 
   let stage
   if (cityError) stage = <p className="message">{cityError} Reload the page to try again.</p>
+  else if (lostMap)
+    stage = (
+      <p className="message">
+        The browser lost its 3D graphics. The app is trying to bring the map back. If the map does not return, reload
+        the page. The storm details are still on this page.
+      </p>
+    )
   else if (!canDrawMap)
     stage = (
       <p className="message">
