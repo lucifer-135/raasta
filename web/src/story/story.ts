@@ -15,6 +15,7 @@ export type StoryAction =
   | { type: "fix"; spotId: string }
   | { type: "undoFix" }
   | { type: "show"; view: Story["view"] }
+  | { type: "answer"; stormId: string | null; view: Story["view"] | null }
 
 // 8 September 2025 opens the app because it is the storm whose news report names the bridges.
 export const initialStory: Story = { stormId: BRIDGE_STORM, phase: "normal", fixedSpotId: null, view: "map" }
@@ -38,8 +39,18 @@ export function storyReducer(story: Story, action: StoryAction): Story {
       // The sheet plans for a whole storm, so the single closure gives way to the storm it comes from.
       if (action.view === "duty" && story.stormId === JUHI_ONLY) return { ...initialStory, view: "duty" }
       return { ...story, view: action.view }
+    case "answer": {
+      const { stormId, view } = action
+      const about = stormId && stormId !== story.stormId ? storyReducer(story, { type: "chooseStorm", stormId }) : story
+      if (view === null) return about
+      return storyReducer(about, stormId && view === "map" ? { type: "play" } : { type: "show", view })
+    }
   }
 }
+
+/** Whether the user has gone somewhere else since `before`, so that an answer from then would pull them back. */
+export const movedOn = (before: Story, now: Story): boolean =>
+  now.stormId !== before.stormId || now.view !== before.view || (before.phase === "storm" && now.phase === "normal")
 
 export function currentRun(story: Story, runs: StormRuns): RunData {
   if (story.phase === "normal") return runs.normal

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import type { Answer } from "./ask/answer"
 import type { Language } from "./ask/question"
-import { loadBuildings, loadCity, loadRuns } from "./data/load"
+import { keepForLater, loadBuildings, loadCity, loadRuns } from "./data/load"
 import type { City, StormRuns } from "./data/types"
 import { PLANNED_BRIDGE_SPOT } from "./map/bridges"
 import { MapView } from "./map/MapView"
@@ -13,7 +13,7 @@ import { StormPanel } from "./panels/StormPanel"
 import { TestsPage } from "./panels/TestsPage"
 import { locationPoint, type AddedReport, type ReportLocation } from "./report/location"
 import { JUHI_ONLY, scenarios } from "./story/scenarios"
-import { currentRun, initialStory, storyReducer, type Story } from "./story/story"
+import { currentRun, initialStory, movedOn, storyReducer, type Story } from "./story/story"
 import { useBackButton } from "./story/useBackButton"
 
 const hasWebGL2 = () => document.createElement("canvas").getContext("webgl2") !== null
@@ -30,7 +30,9 @@ export default function App() {
   const [buildings, setBuildings] = useState<ArrayBuffer | null>(null)
   const [runs, setRuns] = useState<StormRuns | null>(null)
   const [underpassRuns, setUnderpassRuns] = useState<StormRuns | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [cityError, setCityError] = useState<string | null>(null)
+  const [stormError, setStormError] = useState<string | null>(null)
+  const [attempt, tryAgain] = useReducer((count: number) => count + 1, 0)
   const [added, setAdded] = useState<AddedReport[]>([])
   const [location, setLocation] = useState<ReportLocation>({ kind: "none" })
   // A driver reset takes the graphics context away for good, so the map is then built again.
@@ -55,10 +57,14 @@ export default function App() {
     panel.current?.scrollTo(0, 0)
   }, [story.stormId, story.phase])
 
+  const latestStory = useRef(story)
+  useEffect(() => {
+    latestStory.current = story
+  }, [story])
+  // AskBox calls the copy of this function from when the question was asked, so `story` is the one from then.
   const showAnswer = ({ stormId, view, at }: Answer, language: Language) => {
-    if (stormId && stormId !== story.stormId) dispatch({ type: "chooseStorm", stormId })
-    if (stormId && view === "map") dispatch({ type: "play" })
-    else if (view) dispatch({ type: "show", view })
+    if (movedOn(story, latestStory.current)) return
+    dispatch({ type: "answer", stormId, view })
     if (view === "duty") setSheetLanguage(language)
     openedFrom.current = questionInput.current
     // A copy, so that asking about the same place again moves the map back to it.
@@ -67,24 +73,36 @@ export default function App() {
   const placeReport = useCallback((at: [number, number]) => setLocation({ kind: "map", at }), [])
 
   useEffect(() => {
-    const fail = (error: Error) => setLoadError(error.message)
-    loadCity().then(setCity, fail)
-    loadBuildings().then(setBuildings, fail)
-    // The news comparison needs this run while a storm is on screen, so it is loaded beside it.
-    loadRuns(JUHI_ONLY).then(setUnderpassRuns, fail)
+    loadCity().then(setCity, (error: Error) => setCityError(error.message))
+    loadBuildings().then(setBuildings, (error: Error) => {
+      // The buildings are only decoration, so the map is drawn without them.
+      console.warn(error.message)
+      setBuildings(new ArrayBuffer(0))
+    })
   }, [])
 
   useEffect(() => {
     // A slow answer for a storm the user has already left must not replace the newer one.
     let wanted = true
-    loadRuns(story.stormId).then(
-      (loaded) => wanted && setRuns(loaded),
-      (error: Error) => wanted && setLoadError(error.message),
+    // The news comparison needs the single closure while a storm is on screen, so the two are loaded together.
+    Promise.all([loadRuns(story.stormId), loadRuns(JUHI_ONLY)]).then(
+      ([loaded, underpass]) => {
+        if (!wanted) return
+        setRuns(loaded)
+        setUnderpassRuns(underpass)
+      },
+      (error: Error) => wanted && setStormError(error.message),
     )
     return () => {
       wanted = false
+      setStormError(null)
     }
-  }, [story.stormId])
+  }, [story.stormId, attempt])
+
+  const firstScreenLoaded = city !== null && buildings !== null && runs !== null
+  useEffect(() => {
+    if (firstScreenLoaded) void keepForLater(city.storms.map((storm) => storm.id))
+  }, [firstScreenLoaded, city])
 
   const list = useMemo(() => (city ? scenarios(city) : []), [city])
   const storm = list.find((s) => s.id === story.stormId)
@@ -98,7 +116,7 @@ export default function App() {
   const playLabel = story.stormId === JUHI_ONLY ? "Close the underpass" : "Play the storm"
 
   let stage
-  if (loadError) stage = <p className="message">{loadError} Reload the page to try again.</p>
+  if (cityError) stage = <p className="message">{cityError} Reload the page to try again.</p>
   else if (!canDrawMap)
     stage = (
       <p className="message">
@@ -189,6 +207,14 @@ export default function App() {
       </header>
       <main className="stage">
         {stage}
+        {stormError && (
+          <div role="alert" className="load-error">
+            <p>{stormError}</p>
+            <button type="button" className="fix" onClick={tryAgain}>
+              Try again
+            </button>
+          </div>
+        )}
         {story.view === "duty" && city && storm && shownRuns && (
           <DutySheet
             stormId={storm.id}

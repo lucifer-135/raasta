@@ -47,3 +47,35 @@ test("a question about trust opens the test page, and closing it goes back to th
   await page.getByRole("button", { name: "Back to the map" }).click()
   await expect(page.getByRole("textbox", { name: "Ask about the floods" })).toBeFocused()
 })
+
+for (const [what, moveOn, stays] of [
+  [
+    "another storm",
+    (page: Page) => page.getByRole("combobox", { name: "Storm" }).selectOption("2025-08-04"),
+    (page: Page) => expect(page.locator(".map")).toHaveAttribute("data-run", "2025-08-04/normal/none"),
+  ],
+  [
+    "the report page",
+    (page: Page) => page.getByRole("button", { name: "Add a report" }).click(),
+    (page: Page) => expect(page.getByRole("heading", { name: "Add a flood report" })).toBeVisible(),
+  ],
+] as const)
+  test(`an answer that arrives late does not take the user away from ${what}`, async ({ page }) => {
+    let answerNow = () => {}
+    const held = new Promise<void>((resolve) => (answerNow = resolve))
+    await page.route("**/api/extract", async (route) => {
+      await held
+      await route.fulfill({
+        json: { language: "en", topic: "traffic", stormId: "2025-07-05", spotId: null, bridgeId: null },
+      })
+    })
+    await page.goto("/")
+    await expect(page.locator(".map")).toHaveAttribute("data-run", "2025-09-08/normal/none")
+    await ask(page, "Where did traffic go on 5 July?")
+    await moveOn(page)
+    const answered = page.waitForResponse("**/api/extract")
+    answerNow()
+    await answered
+    await page.waitForTimeout(1000) // long enough for the answer to change the map, if it still could
+    await stays(page)
+  })
