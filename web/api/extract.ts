@@ -27,6 +27,10 @@ type Input = { kind: "report" | "photo" | "question"; content: string }
  * about. The report, the photo, the question and the key are never logged.
  */
 export async function POST(request: Request): Promise<Response> {
+  // A browser lets any website send plain text here, but it asks first before it sends JSON. Nothing here agrees to
+  // that, so another website cannot spend this key through its visitors.
+  if (!request.headers.get("content-type")?.startsWith("application/json"))
+    return failure(415, "Send the request as application/json.")
   const input = inputFrom(await request.json().catch(() => null))
   if (!input)
     return failure(

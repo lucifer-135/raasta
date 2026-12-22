@@ -14,7 +14,11 @@ function localFunction(): Plugin {
         const chunks: Buffer[] = []
         for await (const chunk of incoming) chunks.push(chunk)
         const { POST } = await server.ssrLoadModule("/api/extract.ts")
-        const request = new Request("http://localhost/api/extract", { method: "POST", body: Buffer.concat(chunks) })
+        const request = new Request("http://localhost/api/extract", {
+          method: "POST",
+          headers: { "content-type": incoming.headers["content-type"] ?? "" },
+          body: Buffer.concat(chunks),
+        })
         const response: Response = await POST(request)
         outgoing.writeHead(response.status, { "content-type": "application/json" }).end(await response.text())
       })

@@ -7,7 +7,7 @@ const modelReply = (text: string) =>
 const send = (body: unknown, ip = "1.2.3.4") =>
   new Request("http://localhost/api/extract", {
     method: "POST",
-    headers: { "x-forwarded-for": ip },
+    headers: { "x-forwarded-for": ip, "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
   })
 
@@ -38,6 +38,17 @@ test("a report comes back as fields", async () => {
   const [url, init] = service.mock.calls[0]
   expect(url).toBe("https://api.prod.adaptionlabs.ai/api/v1/responses")
   expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-key")
+})
+
+test("another website cannot use the reading service through its visitors", async () => {
+  // Browsers let any website send plain text here. They ask first before they send JSON, and this function does not agree.
+  const elsewhere = new Request("http://localhost/api/extract", {
+    method: "POST",
+    headers: { "content-type": "text/plain" },
+    body: JSON.stringify({ report }),
+  })
+  expect((await POST(elsewhere)).status).toBe(415)
+  expect(service).not.toHaveBeenCalled()
 })
 
 test("empty and over-long reports return 400", async () => {
