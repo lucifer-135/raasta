@@ -4,6 +4,8 @@ When Kanpur floods, the flooded road and the jammed road are different places. R
 
 This is a planning model, not a flood warning.
 
+Open the app: **<https://raasta-tan.vercel.app>**. It is laid out for laptop and phone screens, and you do not need an account.
+
 ![The 8 September 2025 storm in Raasta. Juhi Khalwa underpass is closed, other roads are slowed, and the side panel compares three bridges with the news.](docs/images/storm.jpg)
 
 The project was built for Hack Uttar Pradesh 2026, in the spatial web and civic infrastructure track.
@@ -95,6 +97,8 @@ npm run dev
 Open the address that Vite prints. The map, duty sheet and test page work straight away, and so do the saved examples and questions.
 
 To read new reports, photos and questions, create an [Adaption](https://adaptionlabs.ai/) API key. Copy `.env.example` to `.env` in the project folder, put the key there and restart the app. The key stays on the server and is never sent to the browser.
+
+The live app is hosted on [Vercel](https://vercel.com/) from the `web` folder, with the key saved in its project settings.
 
 ## Run the tests
 
