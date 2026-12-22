@@ -45,6 +45,7 @@ export async function answerTo(
     ...rest,
   })
   const spot = city.spots.find((s) => s.id === spotId)
+  const asked = city.storms.find((storm) => storm.id === question.stormId)
 
   switch (topic) {
     case "traffic":
@@ -62,11 +63,12 @@ export async function answerTo(
       return answer(text, { stormId: whole, view: "map", at: first && middlePoint(first.lines) })
     }
     case "place": {
+      if (!spot && asked) return answer(reportedText(city, asked), { stormId: asked.id, view: "map" })
       if (!spot) return answer(unknownPlace(city))
       const storm = stormWith(city, spot, stormId)
       const text = placeText(city, spot, storm)
-      const asked = question.stormId && question.stormId !== storm.id ? notNamed(spot, question.stormId) : { en: "", hi: "" }
-      return answer({ en: asked.en + text.en, hi: asked.hi + text.hi }, { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
+      const missing = question.stormId && question.stormId !== storm.id ? notNamed(spot, question.stormId) : { en: "", hi: "" }
+      return answer({ en: missing.en + text.en, hi: missing.hi + text.hi }, { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
     }
     case "tests": {
       const results = testResults(await data.checks())
@@ -81,8 +83,13 @@ export async function answerTo(
         { stormId: whole, view: "duty" },
       )
     }
-    case "live":
-      return answer(liveText(spot))
+    case "live": {
+      const live = liveText(spot)
+      // "Which roads were flooded on 4 August" is often sorted here, although it is about a storm the app knows.
+      if (spot || !asked) return answer(live)
+      const reported = reportedText(city, asked)
+      return answer({ en: `${live.en} ${reported.en}`, hi: `${live.hi} ${reported.hi}` }, { stormId: asked.id, view: "map" })
+    }
     case "other":
       return answer({
         en: "Raasta cannot answer that. Ask where traffic goes, how often a place flooded, how much longer trips take or what to fix first.",
@@ -247,6 +254,21 @@ function placeText(city: City, spot: Spot, storm: Storm): Pair {
     hi:
       `खबरों के अनुसार 2025 की ${total} में से ${spot.stormCount} बारिशों में ${spot.nameHi} पर पानी भरा। ` +
       (closed ? `${hi} को यह रास्ता बंद रहा।` : `${hi} को इसके बंद होने की खबर नहीं थी, इसलिए मॉडल में वहाँ की रफ्तार 5 किमी प्रति घंटा रखी गई है।`),
+  }
+}
+
+function reportedText(city: City, storm: Storm): Pair {
+  const { en, hi } = stormName(storm.id)
+  const total = storm.reports.length
+  const closed = city.spots.filter(({ id }) => storm.reports.some((report) => report.closed && report.spotId === id))
+  const names = (key: "nameEn" | "nameHi") => closed.map((spot) => spot[key]).join("; ")
+  return {
+    en:
+      `On ${en} the news reported ${total} places under water. ` +
+      `${closed.length > 0 ? `Closed: ${names("nameEn")}.` : "None was reported closed."} The panel lists them all.`,
+    hi:
+      `${hi} की खबरों के अनुसार ${total} जगहों पर पानी भरा। ` +
+      `${closed.length > 0 ? `बंद: ${names("nameHi")}।` : "किसी के बंद होने की खबर नहीं थी।"} सभी जगहें पैनल की सूची में हैं।`,
   }
 }
 

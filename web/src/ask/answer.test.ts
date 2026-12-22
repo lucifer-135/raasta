@@ -135,3 +135,16 @@ test("a place that the storm asked about did not flood gets that answer first", 
   // The storm on screen was not asked about, so it is not mentioned.
   expect((await ask({ topic: "place", spotId: "panki" }, "2025-07-05")).text).toMatch(/^Panki was reported/)
 })
+
+test("which places flooded in a storm is answered from its reports, also when it sounds like a question about today", async () => {
+  const past = await ask({ topic: "live", stormId: "2025-09-08" })
+  expect(past.text).toMatch(/^Raasta does not know what is flooded now/)
+  expect(past.text).toMatch(
+    /On 8 September 2025 the news reported 23 places under water\. Closed: Juhi Khalwa underpass\. The panel lists them all\.$/,
+  )
+  expect([past.stormId, past.view]).toEqual(["2025-09-08", "map"])
+  const noneClosed = await ask({ topic: "place", stormId: "2025-08-04", language: "hi" })
+  expect(noneClosed.text).toContain("4 अगस्त 2025 की खबरों के अनुसार 15 जगहों पर पानी भरा। किसी के बंद होने की खबर नहीं थी।")
+  // One closure is not a storm with reports of its own.
+  expect((await ask({ topic: "live", stormId: "juhi-only" })).stormId).toBeNull()
+})

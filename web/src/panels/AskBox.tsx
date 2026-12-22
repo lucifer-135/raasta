@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type RefObject } from "react"
 import { answerTo, type Answer } from "../ask/answer"
-import { MAX_QUESTION_LENGTH, type Language, type Question } from "../ask/question"
+import { MAX_QUESTION_LENGTH, namedLanguage, type Language, type Question } from "../ask/question"
 import { savedQuestions } from "../ask/savedQuestions"
 import type { City } from "../data/types"
 import { readQuestion } from "../report/client"
@@ -11,7 +11,8 @@ type Props = {
   /** The saved questions make room for the findings once a storm is played. */
   showSaved: boolean
   input: RefObject<HTMLInputElement | null>
-  onAnswer: (answer: Answer) => void
+  /** The language is the one the question names, or else the one it is written in. */
+  onAnswer: (answer: Answer, language: Language) => void
 }
 
 /** Answers a question about the storms in its own language and shows the answer on the map. */
@@ -21,18 +22,14 @@ export function AskBox({ city, shownStormId, showSaved, input, onAnswer }: Props
   const [failed, setFailed] = useState(false)
   const [reply, setReply] = useState<{ language: Language; text: string } | null>(null)
 
-  const show = async (question: Question) => {
-    const answer = await answerTo(question, city, shownStormId)
-    setReply(answer)
-    onAnswer(answer)
-  }
-
-  const run = async (find: () => Promise<Question>, otherwise: string) => {
+  const run = async (asked: string, find: (asked: string) => Promise<Question>, otherwise: string) => {
     if (busy) return
     setBusy(true)
     setFailed(false)
     try {
-      await show(await find())
+      const answer = await answerTo(await find(asked), city, shownStormId)
+      setReply(answer)
+      onAnswer(answer, namedLanguage(asked) ?? answer.language)
     } catch (error) {
       const reason = error instanceof Error ? error.message : "The question could not be answered."
       setReply({ language: "en", text: `${reason} ${otherwise}` })
@@ -45,7 +42,7 @@ export function AskBox({ city, shownStormId, showSaved, input, onAnswer }: Props
   const ask = (event: FormEvent) => {
     event.preventDefault()
     const question = text.trim()
-    if (question) void run(() => readQuestion(question), "Choose one of the saved questions instead.")
+    if (question) void run(question, readQuestion, "Choose one of the saved questions instead.")
   }
 
   return (
@@ -87,7 +84,7 @@ export function AskBox({ city, shownStormId, showSaved, input, onAnswer }: Props
                 disabled={busy}
                 onClick={() => {
                   setText(saved)
-                  void run(async () => question, "Reload the page to try again.")
+                  void run(saved, async () => question, "Reload the page to try again.")
                 }}
               >
                 {saved}

@@ -14,6 +14,12 @@ export type Question = {
 
 export const MAX_QUESTION_LENGTH = 300
 
+/** The language a question asks for by name, as in "the duty sheet in Hindi". */
+export function namedLanguage(question: string): Language | null {
+  if (/hindi|हिंदी|हिन्दी/i.test(question)) return "hi"
+  return /english|अंग्रेज|अंग्रेज़|इंग्लिश/i.test(question) ? "en" : null
+}
+
 const TOPICS: Record<Topic, string> = {
   traffic: "which roads or bridges the traffic moves to when a road floods or closes",
   bridge: "whether one named bridge or flyover gets busier or jammed",

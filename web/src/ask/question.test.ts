@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { expect, test } from "vitest"
 import type { City } from "../data/types"
 import { scenarios } from "../story/scenarios"
-import { BRIDGES, PLACE_NAMES, STORM_NAMES, buildQuestionRequest, parseQuestion } from "./question"
+import { BRIDGES, PLACE_NAMES, STORM_NAMES, buildQuestionRequest, namedLanguage, parseQuestion } from "./question"
 
 const nothing = { language: "en", topic: "other", stormId: null, spotId: null, bridgeId: null }
 
@@ -53,4 +53,11 @@ test("every bridge a question can name is in the data", () => {
   expect(Object.keys(BRIDGES).filter((id) => !known.get(id))).toEqual([])
   const reported = city.bridges.filter((bridge) => bridge.reportedAs)
   expect(reported.filter((bridge) => !(bridge.id in BRIDGES))).toEqual([])
+})
+
+test("a question can ask for the sheet in the other language", () => {
+  expect(namedLanguage("Print the duty sheet in Hindi")).toBe("hi")
+  expect(namedLanguage("ड्यूटी शीट हिन्दी में दो")).toBe("hi")
+  expect(namedLanguage("ड्यूटी शीट अंग्रेज़ी में दिखाओ")).toBe("en")
+  expect(namedLanguage("Print the duty sheet")).toBeNull()
 })

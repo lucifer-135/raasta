@@ -14,6 +14,7 @@ import { TestsPage } from "./panels/TestsPage"
 import { locationPoint, type AddedReport, type ReportLocation } from "./report/location"
 import { JUHI_ONLY, scenarios } from "./story/scenarios"
 import { currentRun, initialStory, storyReducer, type Story } from "./story/story"
+import { useBackButton } from "./story/useBackButton"
 
 const hasWebGL2 = () => document.createElement("canvas").getContext("webgl2") !== null
 
@@ -41,12 +42,20 @@ export default function App() {
   const [lookAt, setLookAt] = useState<[number, number] | null>(null)
   const openedFrom = useRef<HTMLElement | null>(null)
   const questionInput = useRef<HTMLInputElement>(null)
+  const panel = useRef<HTMLElement>(null)
   const closeView = () => {
+    if (story.view === "map") return
     dispatch({ type: "show", view: "map" })
     // The button that was pressed disappears with its page, so the keyboard goes back to where it came from.
     openedFrom.current?.focus()
   }
-  const showAnswer = ({ language, stormId, view, at }: Answer) => {
+  useBackButton(story.view !== "map", closeView)
+  // What changed stands at the top, and the panel may have been scrolled to the end of the last storm.
+  useEffect(() => {
+    panel.current?.scrollTo(0, 0)
+  }, [story.stormId, story.phase])
+
+  const showAnswer = ({ stormId, view, at }: Answer, language: Language) => {
     if (stormId && stormId !== story.stormId) dispatch({ type: "chooseStorm", stormId })
     if (stormId && view === "map") dispatch({ type: "play" })
     else if (view) dispatch({ type: "show", view })
@@ -192,7 +201,7 @@ export default function App() {
         )}
         {story.view === "tests" && <TestsPage onClose={closeView} />}
       </main>
-      <aside className="panel">
+      <aside ref={panel} className="panel">
         {city && storm && !reporting && (
           <StormPanel
             city={city}
