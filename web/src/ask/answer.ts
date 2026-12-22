@@ -3,7 +3,7 @@ import type { City, Spot, Storm } from "../data/types"
 import { PLANNED_BRIDGE_SPOT } from "../map/bridges"
 import { middlePoint } from "../map/geometry"
 import { testResults } from "../panels/testResults"
-import { bridgeRows, bridgeVerdict, repairVerdict, tripChange } from "../panels/verdicts"
+import { bridgeRows, bridgeVerdict, repairVerdict, tripChange, type BridgeRow } from "../panels/verdicts"
 import { dayInWords } from "../story/dates"
 import { BRIDGE_STORM, JUHI_ONLY, scenarios } from "../story/scenarios"
 import type { Story } from "../story/story"
@@ -46,17 +46,18 @@ export async function answerTo(
   })
   const spot = city.spots.find((s) => s.id === spotId)
   const asked = city.storms.find((storm) => storm.id === question.stormId)
+  const noOwnResult = spot && spot.id !== PLANNED_BRIDGE_SPOT ? noSingleClosure(spot) : null
 
   switch (topic) {
     case "traffic":
-      return answer(await trafficText(city, stormId, data), { stormId, view: "map" })
+      return answer(after(noOwnResult, await trafficText(city, stormId, data)), { stormId, view: "map" })
     case "bridge": {
       const bridge = city.bridges.find((b) => b.id === bridgeId)
-      if (!bridge) return answer(await trafficText(city, stormId, data), { stormId, view: "map" })
+      if (!bridge) return answer(after(noOwnResult, await trafficText(city, stormId, data)), { stormId, view: "map" })
       return answer(await bridgeText(city, stormId, bridge.id, data), { stormId, view: "map", at: bridge.at })
     }
     case "trip":
-      return answer(await tripText(stormId, data), { stormId, view: "map" })
+      return answer(after(noOwnResult, await tripText(stormId, data)), { stormId, view: "map" })
     case "repair": {
       const whole = stormId === JUHI_ONLY ? BRIDGE_STORM : stormId
       const { text, first } = await repairText(city, whole, data)
@@ -67,8 +68,8 @@ export async function answerTo(
       if (!spot) return answer(unknownPlace(city))
       const storm = stormWith(city, spot, stormId)
       const text = placeText(city, spot, storm)
-      const missing = question.stormId && question.stormId !== storm.id ? notNamed(spot, question.stormId) : { en: "", hi: "" }
-      return answer({ en: missing.en + text.en, hi: missing.hi + text.hi }, { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
+      const missing = question.stormId && question.stormId !== storm.id ? notNamed(spot, question.stormId) : null
+      return answer(after(missing, text), { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
     }
     case "tests": {
       const results = testResults(await data.checks())
@@ -88,7 +89,7 @@ export async function answerTo(
       // "Which roads were flooded on 4 August" is often sorted here, although it is about a storm the app knows.
       if (spot || !asked) return answer(live)
       const reported = reportedText(city, asked)
-      return answer({ en: `${live.en} ${reported.en}`, hi: `${live.hi} ${reported.hi}` }, { stormId: asked.id, view: "map" })
+      return answer(after(live, reported), { stormId: asked.id, view: "map" })
     }
     case "other":
       return answer({
@@ -97,6 +98,9 @@ export async function answerTo(
       })
   }
 }
+
+const after = (first: Pair | null, then: Pair): Pair =>
+  first ? { en: `${first.en} ${then.en}`, hi: `${first.hi} ${then.hi}` } : then
 
 const stormName = (stormId: string): Pair => ({ en: dayInWords(stormId, "en"), hi: dayInWords(stormId, "hi") })
 
@@ -113,6 +117,8 @@ const joined = (names: string[], and: string) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names.at(-1)}`
 
 const inSentence = (name: string) => name.replace(/^Unnamed/, "an unnamed")
+// Before "की ओर", the Hindi description of an unnamed bridge changes its form.
+const inSentenceHi = (name: string) => name.replace("का एक बिना नाम का पुल", "के एक बिना नाम के पुल")
 
 async function trafficText(city: City, stormId: string, data: Data): Promise<Pair> {
   const when = occasion(stormId)
@@ -130,20 +136,34 @@ async function trafficText(city: City, stormId: string, data: Data): Promise<Pai
       `${capital(when.en)}, the model moves traffic to ${joined(gaining.map((row) => inSentence(row.name)), "and")}. ` +
       "All four traffic settings agree.",
     hi:
-      `${when.hi} मॉडल के अनुसार ट्रैफिक ${joined(gaining.map((row) => row.nameHi), "और")} की ओर जाता है। ` +
+      `${when.hi} मॉडल के अनुसार ट्रैफिक ${joined(gaining.map((row) => inSentenceHi(row.nameHi)), "और")} की ओर जाता है। ` +
       "चारों ट्रैफिक सेटिंग इस पर सहमत हैं।",
   }
   if (missed.length === 0) return text
-  const says = missed.every(({ verdict }) => verdict.model === "Too close to call")
+  // Each missed bridge gets its own result, because one can be too close to call while another loses traffic.
+  const isOpen = ({ verdict }: BridgeRow) => verdict.model === "Too close to call"
+  const [open, losing] = [missed.filter(isOpen), missed.filter((row) => !isOpen(row))]
+  const names = (rows: BridgeRow[]) => joined(rows.map((row) => row.name), "and")
+  const namesHi = (rows: BridgeRow[]) => joined(rows.map((row) => row.nameHi), "और")
+  const en = [
+    open.length > 0 && `at ${names(open)}, which the model finds too close to call`,
+    losing.length > 0 && `at ${names(losing)}, where the model finds less traffic`,
+  ].filter((clause) => clause !== false)
+  const hi = [
+    open.length > 0 && `${namesHi(open)} पर भी जाम बताया गया था, जिस पर मॉडल कुछ पक्का नहीं कह सकता`,
+    losing.length > 0 && `${namesHi(losing)} पर भी${open.length > 0 ? "" : " जाम बताया गया था"}, जहाँ मॉडल में ट्रैफिक घटता है`,
+  ].filter((clause) => clause !== false)
   return {
-    en:
-      `${text.en} The news also reported a jam at ${joined(missed.map((row) => row.name), "and")}, ` +
-      (says ? "which the model finds too close to call." : "which the model does not find."),
-    hi:
-      `${text.hi} खबर में ${joined(missed.map((row) => row.nameHi), "और")} पर भी जाम बताया गया था, ` +
-      (says ? "जिस पर मॉडल कुछ पक्का नहीं कह सकता।" : "जो मॉडल में नहीं दिखता।"),
+    en: `${text.en} The news also reported a jam ${en.join(", and ")}.`,
+    hi: `${text.hi} खबर में ${hi.join(", और ")}।`,
   }
 }
+
+/** Said first when a question is about closing one place, because only the underpass was calculated on its own. */
+const noSingleClosure = (spot: Spot): Pair => ({
+  en: `Raasta has no separate result for closing ${spot.nameEn} alone.`,
+  hi: `रास्ता के पास सिर्फ ${spot.nameHi} बंद होने का अलग नतीजा नहीं है।`,
+})
 
 async function bridgeText(city: City, stormId: string, bridgeId: string, data: Data): Promise<Pair> {
   const bridge = city.bridges.find((b) => b.id === bridgeId)
@@ -236,10 +256,15 @@ function stormWith(city: City, spot: Spot, stormId: string): Storm {
 
 /** Said first when the storm asked about did not flood the place, before the storm that did. */
 function notNamed(spot: Spot, stormId: string): Pair {
+  if (stormId === JUHI_ONLY)
+    return {
+      en: "With only Juhi Khalwa closed, no other road is flooded.",
+      hi: "सिर्फ जूही खलवा बंद होने पर कोई और सड़क पानी में नहीं है।",
+    }
   const { en, hi } = stormName(stormId)
   return {
-    en: `The news reports of ${en} do not name ${spot.nameEn}. `,
-    hi: `${hi} की खबरों में ${spot.nameHi} का नाम नहीं है। `,
+    en: `The news reports of ${en} do not name ${spot.nameEn}.`,
+    hi: `${hi} की खबरों में ${spot.nameHi} का नाम नहीं है।`,
   }
 }
 

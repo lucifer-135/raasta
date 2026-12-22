@@ -30,6 +30,18 @@ test("where the underpass's traffic goes names the bridges and the one the model
   expect([stormId, view]).toEqual(["juhi-only", "map"])
 })
 
+test("each bridge that the news named and the model missed is described by its own result", async () => {
+  const { text } = await ask({ topic: "traffic" })
+  expect(text).toBe(
+    "In the storm of 8 September 2025, the model moves traffic to Naya Flyover and an unnamed bridge 3.8 km west of " +
+      "Juhi Khalwa. All four traffic settings agree. The news also reported a jam at Govindnagar Flyover, which the " +
+      "model finds too close to call, and at Jhakarkati Flyover, where the model finds less traffic.",
+  )
+  const hindi = await ask({ topic: "traffic", language: "hi" })
+  expect(hindi.text).toContain("गोविंदनगर फ्लाईओवर पर भी जाम बताया गया था, जिस पर मॉडल कुछ पक्का नहीं कह सकता")
+  expect(hindi.text).toContain("झकरकटी फ्लाईओवर पर भी, जहाँ मॉडल में ट्रैफिक घटता है")
+})
+
 test("a question that names no storm is about the one on screen", async () => {
   const { text, stormId } = await ask({ topic: "traffic" }, "2025-06-29")
   expect(text).toMatch(/^In the storm of 29 June 2025, the model moves traffic to Naya Flyover\. All four/)
@@ -40,7 +52,7 @@ test("a Hindi question gets a Hindi answer with the same facts", async () => {
   const { text, language } = await ask({ topic: "traffic", language: "hi" })
   expect(language).toBe("hi")
   expect(text).toContain("8 सितंबर 2025")
-  expect(text).toContain("नया फ्लाईओवर और जूही खलवा से 3.8 किमी पश्चिम का एक बिना नाम का पुल")
+  expect(text).toContain("नया फ्लाईओवर और जूही खलवा से 3.8 किमी पश्चिम के एक बिना नाम के पुल की ओर")
   expect(text).not.toMatch(/[A-Za-z]/)
 })
 
@@ -134,6 +146,25 @@ test("a place that the storm asked about did not flood gets that answer first", 
   expect(hindi.text).toMatch(/^5 जुलाई 2025 की खबरों में पनकी का नाम नहीं है। /)
   // The storm on screen was not asked about, so it is not mentioned.
   expect((await ask({ topic: "place", spotId: "panki" }, "2025-07-05")).text).toMatch(/^Panki was reported/)
+})
+
+test("a place that stays dry when only the underpass closes gets that answer first", async () => {
+  const { text } = await ask({ topic: "place", spotId: "fazalganj", stormId: "juhi-only" })
+  expect(text).toMatch(/^With only Juhi Khalwa closed, no other road is flooded\. Fazalganj to Kabadi Market was reported/)
+  const hindi = await ask({ language: "hi", topic: "place", spotId: "fazalganj", stormId: "juhi-only" })
+  expect(hindi.text).toMatch(/^सिर्फ जूही खलवा बंद होने पर कोई और सड़क पानी में नहीं है। /)
+})
+
+test("a question about closing another place says that only the underpass has a result of its own", async () => {
+  for (const topic of ["traffic", "trip"] as const) {
+    const { text, stormId } = await ask({ topic, spotId: "fazalganj" })
+    expect(text).toMatch(/^Raasta has no separate result for closing Fazalganj to Kabadi Market alone\. (In the|The) storm of 8 September 2025/)
+    expect(stormId).toBe("2025-09-08")
+  }
+  const hindi = await ask({ topic: "traffic", spotId: "fazalganj", language: "hi" })
+  expect(hindi.text).toMatch(/^रास्ता के पास सिर्फ फजलगंज से कबाड़ी मार्केट बंद होने का अलग नतीजा नहीं है। 8 सितंबर 2025/)
+  // A bridge has its own result, so nothing is missing there.
+  expect((await ask({ topic: "bridge", spotId: "fazalganj", bridgeId: "naya" })).text).toMatch(/^Naya Flyover gains/)
 })
 
 test("which places flooded in a storm is answered from its reports, also when it sounds like a question about today", async () => {
