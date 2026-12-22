@@ -111,7 +111,7 @@ test("questions about now or tomorrow are refused, and say why", async () => {
 test("trust and duty questions open their page", async () => {
   const trust = await ask({ topic: "tests" })
   expect(trust.view).toBe("tests")
-  expect(trust.text).toMatch(/^6 of 7 checks passed/)
+  expect(trust.text).toMatch(/^6 of 8 checks passed/)
   const duty = await ask({ topic: "duty", stormId: "2025-07-05" })
   expect([duty.view, duty.stormId]).toEqual(["duty", "2025-07-05"])
 })

@@ -8,7 +8,7 @@ const NOTICE = "Planning model, not a flood warning."
 const CONTROLS = "button, select, input, textarea, a[href], canvas[tabindex]"
 
 /** Blocks everything that is not the address under test and lists what was asked for. */
-async function goOffline(page: Page): Promise<string[]> {
+async function blockOtherWebsites(page: Page): Promise<string[]> {
   const own = new URL(test.info().project.use.baseURL!).hostname
   const asked: string[] = []
   await page.context().route(
@@ -50,8 +50,8 @@ for (const { name, use, phone } of SCREENS) {
   test.describe(`on ${name}`, () => {
     test.use(use)
 
-    test("the whole demo runs with no network", async ({ page }) => {
-      const asked = await goOffline(page)
+    test("the whole demo asks no other website for anything", async ({ page }) => {
+      const asked = await blockOtherWebsites(page)
       const look = async () => {
         await expect(page.getByText(NOTICE).first()).toBeInViewport()
         await expectNoSidewaysScroll(page)
@@ -84,6 +84,7 @@ for (const { name, use, phone } of SCREENS) {
       await page.getByRole("button", { name: "How we tested" }).click()
       const tests = page.getByRole("article", { name: "How we tested" })
       await expect(sheet).toBeHidden()
+      await expect(tests).toContainText("6 of 8 checks passed. Missed checks come first.")
       for (const { claim, target, result, passed } of checks) {
         const check = tests.getByRole("region", { name: claim })
         await expect(check).toContainText(target)
@@ -92,6 +93,7 @@ for (const { name, use, phone } of SCREENS) {
       }
       await expect(tests.getByRole("region", { name: /in Hindi news/ })).toContainText("175 of 180")
       await expect(tests.getByRole("region", { name: /from a photo/ })).toContainText("No real phone photo is in this test.")
+      await expect(tests.getByRole("region", { name: /whole newspaper page/ })).toContainText("117 of 180")
       await expect(tests.getByRole("region", { name: /question box/ })).toContainText("45 of 50")
       await expect(tests.getByRole("region", { name: "Where the model falls short" }).getByRole("listitem")).toHaveCount(4)
       await look()

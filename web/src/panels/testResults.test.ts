@@ -17,7 +17,7 @@ const results = testResults(data)
 const notesOf = (id: string) => results.find((result) => result.id === id)?.notes.join(" ") ?? ""
 
 test("every stored check is listed, with its own wording and outcome", () => {
-  expect(results).toHaveLength(checks.length + 3)
+  expect(results).toHaveLength(checks.length + 4)
   for (const { id, claim, method, target, result, passed } of checks)
     expect(results).toContainEqual(expect.objectContaining({ id, claim, method, target, result, passed }))
 })
@@ -25,7 +25,7 @@ test("every stored check is listed, with its own wording and outcome", () => {
 test("a missed check comes before the passed ones", () => {
   const swapped = checks.map((check) => ({ ...check, passed: check.id !== "jams" }))
   const passed = testResults({ ...data, checks: swapped }).map((result) => result.passed)
-  expect(passed).toEqual([false, true, true, true, true, true, true])
+  expect(passed).toEqual([false, false, true, true, true, true, true, true])
 })
 
 test("the bridge check says what missed, what was decided afterwards and what a simple rule finds", () => {
@@ -61,7 +61,16 @@ test("the photo score says that the pictures are not real photos and what a whol
   expect(notesOf("photos")).toContain("The other places were misread or missed")
   expect(notesOf("photos")).toContain("Leaving every field empty would score 61%.")
   expect(notesOf("photos")).toContain("No real phone photo is in this test.")
-  expect(notesOf("photos")).toContain("When the photo shows the whole page, only 7 of the 51 places are right")
+})
+
+test("photos of a whole page are a check of their own, and it was missed", () => {
+  const { target, result, passed } = results.find(({ id }) => id === "pages")!
+  expect(target).toBe("At least 85% of the fields are right")
+  expect(result).toBe("120 of 180 fields are right (67%)")
+  expect(passed).toBe(false)
+  expect(notesOf("pages")).toContain("7 of the 51 places")
+  expect(notesOf("pages")).toContain("asks for one story in each photo")
+  expect(notesOf("pages")).toContain("Leaving every field empty would score 61%.")
 })
 
 test("the question score says who wrote the questions and that Raasta refuses what it cannot answer", () => {
@@ -72,4 +81,5 @@ test("the question score says who wrote the questions and that Raasta refuses wh
   expect(notesOf("questions")).toContain("26 of the 28 Hindi questions")
   expect(notesOf("questions")).toContain("all 12 questions that Raasta must not answer")
   expect(notesOf("questions")).toContain("written for this app")
+  expect(notesOf("questions")).toContain("For questions about traffic and trips, the place is not compared")
 })

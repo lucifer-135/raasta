@@ -17,7 +17,8 @@ export function testResults({ checks, hindi, photos, pages, questions }: TestDat
   const results = [
     ...checks.map((check) => ({ ...pickShown(check), notes: checkNotes(check) })),
     hindiResult(hindi),
-    photoResult(photos, pages),
+    photoResult(photos),
+    pageResult(pages),
     questionResult(questions),
   ]
   return results.sort((a, b) => Number(a.passed) - Number(b.passed))
@@ -108,7 +109,7 @@ function hindiResult(hindi: HindiCheck): TestResult {
   }
 }
 
-function photoResult(photos: HindiCheck, page: HindiCheck): TestResult {
+function photoResult(photos: HindiCheck): TestResult {
   const { model, sentences, correct, total, stated, invented, target, passed } = photos
   const { place, depthCm } = stated
   return {
@@ -125,8 +126,25 @@ function photoResult(photos: HindiCheck, page: HindiCheck): TestResult {
         "places were misread or missed, so check the text against the photo before you add a report.",
       `It filled in ${invented} values that the sentence does not state. ${emptyScore(photos)}`,
       "The pages are drawn by a program, with folds, shadows, tilt and blur. No real phone photo is in this test.",
-      `The phone was held close to the story. When the photo shows the whole page, only ${page.stated.place.correct} of the ` +
-        `${page.stated.place.total} places are right, so the app asks for one story in each photo.`,
+      "The phone was held close to the story. Photos of the whole page are a check of their own.",
+    ],
+  }
+}
+
+function pageResult(pages: HindiCheck): TestResult {
+  const { sentences, correct, total, stated, target, passed } = pages
+  const { place, depthCm } = stated
+  return {
+    id: "pages",
+    claim: "The report reader can also read a photo of a whole newspaper page",
+    method: `Photograph the same ${sentences} made-up pages from further away, so that the whole page is in the photo`,
+    target: `At least ${percent(target)} of the fields are right`,
+    result: `${correct} of ${total} fields are right (${percent(correct / total)})`,
+    passed,
+    notes: [
+      `It got ${place.correct} of the ${place.total} places and ${depthCm.correct} of the ${depthCm.total} depths right, so ` +
+        "the app asks for one story in each photo.",
+      emptyScore(pages),
     ],
   }
 }
@@ -144,6 +162,7 @@ function questionResult({ model, correct, total, hindi, refused, target, passed 
       `It recognised ${refused.correct === refused.total ? `all ${refused.total}` : `${refused.correct} of the ${refused.total}`} ` +
         "questions that Raasta must not answer, such as whether a road is flooded now.",
       "The questions were written for this app, not collected from people in Kanpur.",
+      "For questions about traffic and trips, the place is not compared with the label.",
       "The model only sorts the question. Every sentence of the answer is written by the app from its stored results.",
     ],
   }

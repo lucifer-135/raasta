@@ -24,7 +24,7 @@ A list of waterlogged places leaves out those bridges. Raasta is meant for a mun
 - **Answers questions in Hindi and English.** Ask where the traffic goes or how often a place flooded. The map moves to the answer. An AI model only sorts the question; the app writes every sentence from its stored results. It says so when it cannot answer, for example when you ask what is flooded now.
 - **Prints a duty sheet.** One A4 page, in Hindi or English, lists where to pump first, which bridges need traffic staff, and the news sources.
 - **Reads flood reports.** Paste a report in Hindi or English, or choose a close photo of one news story. The app fills in the place, date and depth, and you check them before the report goes on the map.
-- **Shows its test results.** "How we tested" lists every check, with the missed one first.
+- **Shows its test results.** "How we tested" lists every check, with the missed ones first.
 
 ![The closed Juhi Khalwa underpass up close, with barriers at both ends, the railway over it and cars on the roads around it.](docs/images/close-up.jpg)
 
@@ -46,15 +46,16 @@ Trips start where people live, and more of them end near the city centre. A road
 
 Each storm is calculated under four traffic settings. They differ in how far people travel, how strongly the centre draws them, how much through traffic there is and how widely drivers spread out. The app states a finding only if all four agree.
 
-All results are calculated ahead of time and saved as files. The app needs no map tiles, fonts or other online services. Only a new report, photo or question needs a connection. Four saved questions work without one.
+All results are calculated ahead of time and saved as files. The app needs no map tiles, fonts or other online services. After the first screen, it loads the other storms in the background. From then on, only a new report, photo or question needs a connection. Four saved questions work without one.
 
 ## How it was tested
 
-Six of the seven checks passed. The targets were set before the checks ran.
+Six of the eight checks passed. The targets were set before the checks ran.
 
 | Check | Target | Result | |
 |---|---|---|---|
 | With Juhi Khalwa closed, traffic moves to the Naya and Govindnagar flyovers | Both in the top three in all 8 runs | 5 of 8 runs | **Missed** |
+| The report reader finds place, date and depth in photos of whole made-up newspaper pages | At least 85% of fields right | 117 of 180 fields (65%) | **Missed** |
 | Juhi Khalwa is the first place to repair | Removes the most delay in all 4 settings | 4 of 4, removing 14 to 18% of the storm's delay | Passed |
 | Roads near reported jams gain more traffic than similar junctions | Score above 0.5 (chance), with p below 0.05, in all 4 settings | 0.69 to 0.85 | Passed |
 | Busy junctions in the model are busy in the city's own counts | Median rank correlation of at least 0.4 | 0.43, with half of the trials between 0.20 and 0.61 | Passed |
@@ -64,14 +65,14 @@ Six of the seven checks passed. The targets were set before the checks ran.
 
 Read these results with the following in mind:
 
-- **The missed check was a stop rule.** Missing it was meant to end the project. After seeing the result, the author kept the map and narrowed the claim. With only Juhi Khalwa closed, both bridges are in the top three in all four settings. In the whole storm Naya still is, but Govindnagar is there in only one of four, so the app calls it too close to call.
+- **The missed bridge check was a stop rule.** Missing it was meant to end the project. After seeing the result, the author kept the map and narrowed the claim. With only Juhi Khalwa closed, both bridges are in the top three in all four settings. In the whole storm Naya still is, but Govindnagar is there in only one of four, so the app calls it too close to call.
 - **Jhakarkati is a miss.** The news named it as jammed, and the model does not show that.
 - **A simple rule does well too.** Picking the three bridges nearest to Juhi Khalwa finds two of the three in the news.
 - **The jam check is weaker away from the water.** Of the 12 jams that could be compared, 7 are beside a flooded road. With the other 5 alone, one of the four settings misses the target (p = 0.07).
 - **Most fields in the reader's test are empty.** Leaving every field blank would score 61%. The reader found 50 of 51 stated places and 20 of 20 stated depths, and it filled in 4 values that were not in the text. No sentence gave a full date, so reading dates is untested.
 - **Photo reading is weaker than its score looks.** It got 33 of the 51 places and 18 of the 20 depths right, so every report has to be checked by eye. When the photo shows a whole page, it gets only 6 of the 51 places. The app therefore asks for one story in each photo.
 - **The photos are not real.** A program prints the test sentences in made-up newspaper pages and photographs them on a table in 3D, with folds, shadows, tilt and blur. No real phone photo was tested.
-- **The questions were written for this app.** They were not collected from people in Kanpur. The box recognised all 12 questions that it must not answer. The photo and question tests were scored once, after their instructions were final.
+- **The questions were written for this app.** They were not collected from people in Kanpur. The box recognised all 12 questions that it must not answer. For questions about traffic and trips, the place was not compared. The photo and question tests were scored once, after their instructions were final.
 
 The full record is in [`data/checks.json`](data/checks.json), and in the files ending in `_check.json` in [`web/public/data/`](web/public/data/).
 

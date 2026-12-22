@@ -2,7 +2,7 @@ import type { Question, Topic } from "./question"
 
 type Part = "stormId" | "spotId" | "bridgeId"
 
-/** The parts of a question that change its answer; see answerTo. */
+/** The parts compared for each topic. The place in a traffic or trip question is not, and the test page says so. */
 const USED: Record<Topic, Part[]> = {
   traffic: ["stormId"],
   bridge: ["stormId", "bridgeId"],
