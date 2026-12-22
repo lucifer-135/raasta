@@ -69,7 +69,7 @@ export async function answerTo(
       return answer({ en: asked.en + text.en, hi: asked.hi + text.hi }, { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
     }
     case "tests": {
-      const results = testResults(...(await data.checks()))
+      const results = testResults(await data.checks())
       const passed = results.filter((result) => result.passed).length
       return answer(testsText(passed, results.length), { view: "tests" })
     }

@@ -1,4 +1,4 @@
-import type { Check, HindiCheck } from "../data/types"
+import type { Check, HindiCheck, QuestionCheck, TestData } from "../data/types"
 import { BRIDGE_STORM, JUHI_ONLY } from "../story/scenarios"
 
 export type TestResult = {
@@ -13,8 +13,13 @@ export type TestResult = {
 }
 
 /** Every check that was run, the missed ones first so that nobody has to look for them. */
-export function testResults(checks: Check[], hindi: HindiCheck): TestResult[] {
-  const results = [...checks.map((check) => ({ ...pickShown(check), notes: checkNotes(check) })), hindiResult(hindi)]
+export function testResults({ checks, hindi, photos, pages, questions }: TestData): TestResult[] {
+  const results = [
+    ...checks.map((check) => ({ ...pickShown(check), notes: checkNotes(check) })),
+    hindiResult(hindi),
+    photoResult(photos, pages),
+    questionResult(questions),
+  ]
   return results.sort((a, b) => Number(a.passed) - Number(b.passed))
 }
 
@@ -76,10 +81,16 @@ function jamNotes({ jams, bySetting }: Extract<Check, { id: "jams" }>["details"]
   ]
 }
 
-function hindiResult({ model, sentences, correct, total, stated, invented, target, passed }: HindiCheck): TestResult {
+const percent = (share: number) => `${Math.round(share * 100)}%`
+
+/** Most sentences leave most fields unstated, so a reader that finds nothing scores well too. */
+function emptyScore({ total, stated: { place, date, depthCm } }: HindiCheck): string {
+  return `Leaving every field empty would score ${percent((total - place.total - date.total - depthCm.total) / total)}.`
+}
+
+function hindiResult(hindi: HindiCheck): TestResult {
+  const { model, sentences, correct, total, stated, invented, target, passed } = hindi
   const { place, date, depthCm } = stated
-  const percent = (share: number) => `${Math.round(share * 100)}%`
-  const neverStated = total - place.total - date.total - depthCm.total
   return {
     id: "hindi",
     claim: "The report reader finds the place, date and depth in Hindi news",
@@ -91,8 +102,49 @@ function hindiResult({ model, sentences, correct, total, stated, invented, targe
       `It found ${place.correct} of the ${place.total} places and ${depthCm.correct} of the ${depthCm.total} depths that the ` +
         `sentences state.${date.total === 0 ? " No sentence gives a full date, so reading dates is not tested." : ""}`,
       `It filled in ${invented} values that the sentence does not state. The app asks you to check every value before it is added.`,
-      `These sentences leave most fields unstated. Leaving every field empty would score ${percent(neverStated / total)}.`,
+      `These sentences leave most fields unstated. ${emptyScore(hindi)}`,
       "A place counts as right when the answer contains the label or the label contains the answer.",
+    ],
+  }
+}
+
+function photoResult(photos: HindiCheck, page: HindiCheck): TestResult {
+  const { model, sentences, correct, total, stated, invented, target, passed } = photos
+  const { place, depthCm } = stated
+  return {
+    id: "photos",
+    claim: "The report reader can also read a news story from a photo",
+    method:
+      `Print the same sentences in ${sentences} made-up newspaper pages, photograph them on a table in 3D, let ${model} copy ` +
+      "the text and then read it",
+    target: `At least ${percent(target)} of the fields are right`,
+    result: `${correct} of ${total} fields are right (${percent(correct / total)})`,
+    passed,
+    notes: [
+      `It got ${place.correct} of the ${place.total} places and ${depthCm.correct} of the ${depthCm.total} depths right. The other ` +
+        "places were misread or missed, so check the text against the photo before you add a report.",
+      `It filled in ${invented} values that the sentence does not state. ${emptyScore(photos)}`,
+      "The pages are drawn by a program, with folds, shadows, tilt and blur. No real phone photo is in this test.",
+      `The phone was held close to the story. When the photo shows the whole page, only ${page.stated.place.correct} of the ` +
+        `${page.stated.place.total} places are right, so the app asks for one story in each photo.`,
+    ],
+  }
+}
+
+function questionResult({ model, correct, total, hindi, refused, target, passed }: QuestionCheck): TestResult {
+  return {
+    id: "questions",
+    claim: "The question box understands questions in Hindi and English",
+    method: `Let ${model} sort ${total} questions by topic, storm and place, and compare its answers with labels written before the test`,
+    target: `At least ${percent(target)} of the questions are understood`,
+    result: `${correct} of ${total} questions are understood (${percent(correct / total)})`,
+    passed,
+    notes: [
+      `It understood ${hindi.correct} of the ${hindi.total} Hindi questions. Some of them are in Latin letters.`,
+      `It recognised ${refused.correct === refused.total ? `all ${refused.total}` : `${refused.correct} of the ${refused.total}`} ` +
+        "questions that Raasta must not answer, such as whether a road is flooded now.",
+      "The questions were written for this app, not collected from people in Kanpur.",
+      "The model only sorts the question. Every sentence of the answer is written by the app from its stored results.",
     ],
   }
 }

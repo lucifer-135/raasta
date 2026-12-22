@@ -13,7 +13,7 @@ export function TestsPage({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     loadChecks().then(
-      ([checks, hindi]) => setResults(testResults(checks, hindi)),
+      (data) => setResults(testResults(data)),
       (reason: Error) => setError(reason.message),
     )
   }, [])

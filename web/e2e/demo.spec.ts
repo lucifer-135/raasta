@@ -89,7 +89,9 @@ for (const { name, use, phone } of SCREENS) {
         await expect(check).toContainText(result)
         await expect(check.getByText(passed ? "Passed" : "Missed", { exact: true })).toBeVisible()
       }
-      await expect(tests.getByRole("region", { name: /Hindi/ })).toContainText("175 of 180")
+      await expect(tests.getByRole("region", { name: /in Hindi news/ })).toContainText("175 of 180")
+      await expect(tests.getByRole("region", { name: /from a photo/ })).toContainText("No real phone photo is in this test.")
+      await expect(tests.getByRole("region", { name: /question box/ })).toContainText("45 of 50")
       await expect(tests.getByRole("region", { name: "Where the model falls short" }).getByRole("listitem")).toHaveCount(4)
       await look()
 

@@ -84,14 +84,38 @@ export type Check = CheckBase &
     | { id: "jams"; details: { jams: number; bySetting: Record<string, { placesWithoutFloodedRoads: JamScore }> } }
   )
 
-/** `hindi_check.json`, written by `scripts/score-reports.ts`. */
+/** `hindi_check.json`, `photo_check.json` and `page_check.json`, written by `scripts/score-reports.ts`. */
 export type HindiCheck = {
   model: string
   sentences: number
   correct: number
   total: number
-  stated: Record<"place" | "date" | "depthCm", { correct: number; total: number }>
+  stated: Record<"place" | "date" | "depthCm", Score>
   invented: number
   target: number
   passed: boolean
+}
+
+type Score = { correct: number; total: number }
+
+/** `question_check.json`, written by `scripts/score-questions.ts`. */
+export type QuestionCheck = Score & {
+  model: string
+  hindi: Score
+  /** The questions that Raasta must not answer, such as those about the water right now. */
+  refused: Score
+  target: number
+  passed: boolean
+}
+
+/** Everything the test page shows. */
+export type TestData = {
+  checks: Check[]
+  /** The report reader on the text of news sentences. */
+  hindi: HindiCheck
+  /** The same sentences read from photos held close to the story. */
+  photos: HindiCheck
+  /** The same sentences read from photos of the whole page. */
+  pages: HindiCheck
+  questions: QuestionCheck
 }

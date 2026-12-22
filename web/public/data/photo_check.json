@@ -1,0 +1,24 @@
+{
+  "model": "gemma-4-31b-it",
+  "checkedOn": "2026-12-22",
+  "sentences": 60,
+  "correct": 156,
+  "total": 180,
+  "stated": {
+    "place": {
+      "correct": 33,
+      "total": 51
+    },
+    "date": {
+      "correct": 0,
+      "total": 0
+    },
+    "depthCm": {
+      "correct": 18,
+      "total": 20
+    }
+  },
+  "invented": 4,
+  "target": 0.85,
+  "passed": true
+}

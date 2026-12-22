@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { expect, test } from "vitest"
-import type { Check, City, HindiCheck, StormRuns } from "../data/types"
+import type { City, StormRuns, TestData } from "../data/types"
 import { answerTo } from "./answer"
 import type { Question } from "./question"
 
@@ -9,7 +9,13 @@ const read = <T>(file: string) => JSON.parse(readFileSync(`public/data/${file}`,
 const city = read<City>("city.json")
 const data = {
   runs: async (stormId: string) => read<StormRuns>(`runs/${stormId}.json`),
-  checks: async (): Promise<[Check[], HindiCheck]> => [read("checks.json"), read("hindi_check.json")],
+  checks: async (): Promise<TestData> => ({
+    checks: read("checks.json"),
+    hindi: read("hindi_check.json"),
+    photos: read("photo_check.json"),
+    pages: read("page_check.json"),
+    questions: read("question_check.json"),
+  }),
 }
 const ask = (question: Partial<Question>, shownStorm = "2025-09-08") =>
   answerTo({ language: "en", topic: "other", stormId: null, spotId: null, bridgeId: null, ...question }, city, shownStorm, data)
@@ -105,7 +111,7 @@ test("questions about now or tomorrow are refused, and say why", async () => {
 test("trust and duty questions open their page", async () => {
   const trust = await ask({ topic: "tests" })
   expect(trust.view).toBe("tests")
-  expect(trust.text).toMatch(/^4 of 5 checks passed/)
+  expect(trust.text).toMatch(/^6 of 7 checks passed/)
   const duty = await ask({ topic: "duty", stormId: "2025-07-05" })
   expect([duty.view, duty.stormId]).toEqual(["duty", "2025-07-05"])
 })
@@ -113,4 +119,19 @@ test("trust and duty questions open their page", async () => {
 test("anything else gets a list of what can be asked, in both languages", async () => {
   expect((await ask({})).text).toMatch(/^Raasta cannot answer that\./)
   expect((await ask({ language: "hi" })).text).not.toMatch(/[A-Za-z]/)
+})
+
+test("traffic questions that name the underpass and no storm are about that closure alone", async () => {
+  for (const topic of ["traffic", "bridge", "trip"] as const)
+    expect((await ask({ topic, spotId: "juhi-khalwa" })).stormId).toBe("juhi-only")
+  expect((await ask({ topic: "traffic", spotId: "juhi-khalwa", stormId: "2025-06-29" })).stormId).toBe("2025-06-29")
+})
+
+test("a place that the storm asked about did not flood gets that answer first", async () => {
+  const english = await ask({ topic: "place", spotId: "panki", stormId: "2025-07-05" })
+  expect(english.text).toMatch(/^The news reports of 5 July 2025 do not name Panki\. Panki was reported under water in 2 of the 5/)
+  const hindi = await ask({ language: "hi", topic: "place", spotId: "panki", stormId: "2025-07-05" })
+  expect(hindi.text).toMatch(/^5 जुलाई 2025 की खबरों में पनकी का नाम नहीं है। /)
+  // The storm on screen was not asked about, so it is not mentioned.
+  expect((await ask({ topic: "place", spotId: "panki" }, "2025-07-05")).text).toMatch(/^Panki was reported/)
 })

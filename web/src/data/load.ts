@@ -1,4 +1,4 @@
-import type { Check, City, HindiCheck, StormRuns } from "./types"
+import type { City, StormRuns, TestData } from "./types"
 
 async function get(path: string): Promise<Response> {
   const response = await fetch(`${import.meta.env.BASE_URL}data/${path}`)
@@ -15,4 +15,13 @@ export const loadBuildings = async () => (await get("buildings.bin")).arrayBuffe
 
 export const loadRuns = (stormId: string) => getJson<StormRuns>(`runs/${stormId}.json`)
 
-export const loadChecks = () => Promise.all([getJson<Check[]>("checks.json"), getJson<HindiCheck>("hindi_check.json")])
+export async function loadChecks(): Promise<TestData> {
+  const [checks, hindi, photos, pages, questions] = await Promise.all([
+    getJson<TestData["checks"]>("checks.json"),
+    getJson<TestData["hindi"]>("hindi_check.json"),
+    getJson<TestData["photos"]>("photo_check.json"),
+    getJson<TestData["pages"]>("page_check.json"),
+    getJson<TestData["questions"]>("question_check.json"),
+  ])
+  return { checks, hindi, photos, pages, questions }
+}
