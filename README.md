@@ -16,13 +16,15 @@ A list of waterlogged places leaves out those bridges. Raasta is meant for a mun
 
 ## What it does
 
-- **Plays a storm.** Choose one of five storms from 2025. The reported roads close or slow down, traffic moves to other roads, and the ground rises where trips take longer. The city is drawn at night in 3D, with its rivers, lakes and parks, and with building heights estimated from satellite images. Buildings, bridges and the railway are drawn taller than they are.
+- **Plays a storm.** Choose one of five storms from 2025. The reported roads close or slow down, traffic moves to other roads, and the ground rises where trips take longer. The city is drawn at night in 3D, with its rivers, lakes and parks, and with building heights estimated from satellite images. Up close you see cars, shops, barriers at closed roads and pillars under the bridges. Cars show where trips go, not how many there are. Windows, shops and trees are only decoration, and buildings, bridges and the railway are drawn taller than they are.
 - **Compares the model with the news.** Each bridge shows what the model says beside what was reported, including the misses.
 - **Names one place to fix first.** You can open the planned bridge at Juhi Khalwa and watch the delay fall. If the model's four traffic settings disagree, the app says "too close to call".
 - **Answers questions in Hindi and English.** Ask where the traffic goes or how often a place flooded. The map moves to the answer. An AI model only sorts the question; the app writes every sentence from its stored results. It says so when it cannot answer, for example when you ask what is flooded now.
 - **Prints a duty sheet.** One A4 page, in Hindi or English, lists where to pump first, which bridges need traffic staff, and the news sources.
 - **Reads flood reports.** Paste a report in Hindi or English, or choose a close photo of one news story. The app fills in the place, date and depth, and you check them before the report goes on the map.
 - **Shows its test results.** "How we tested" lists every check, with the missed one first.
+
+![The closed Juhi Khalwa underpass up close, with barriers at both ends, the railway over it and cars on the roads around it.](docs/images/close-up.jpg)
 
 ![The duty sheet for a storm like 8 September 2025.](docs/images/duty-sheet.jpg)
 
