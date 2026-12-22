@@ -144,7 +144,7 @@ export function heightAt(heights: Float32Array, shape: ReliefShape, x: number, y
 
 /** Uniforms that every material of the scene shares, so one change reaches all of them. */
 export type SharedUniforms = Record<
-  "uHeights" | "uShape" | "uSize" | "uRelief" | "uPixel" | "uCentreW" | "uHaze" | "uPlanned" | "uTime" | "uDpr" | "uView" | "uFlash",
+  "uHeights" | "uShape" | "uSize" | "uRelief" | "uPixel" | "uCentreW" | "uDepth" | "uHaze" | "uPlanned" | "uTime" | "uDpr" | "uView" | "uFlash",
   IUniform
 >
 
@@ -159,6 +159,7 @@ export function sharedUniforms(shape: ReliefShape): SharedUniforms {
     uRelief: { value: 1 },
     uPixel: { value: 1 },
     uCentreW: { value: 1 },
+    uDepth: { value: 0 },
     uHaze: { value: drawnColour(PALETTE.haze) },
     uPlanned: { value: 0 },
     uTime: { value: 0 },
@@ -176,8 +177,9 @@ export const GROUND_GLSL = /* glsl */ `
   uniform float uRelief; // hills shrink as the map zooms in, so the camera never ends up inside one
   uniform float uPixel; // ground metres covered by one screen pixel
   uniform float uCentreW;
+  uniform float uDepth; // clip depth is a constant plus this over the distance from the camera
   uniform float uMetresPerMinute;
-  varying float vHaze;
+  varying float vDistance; // from the camera, 1 in the middle of the view
   float groundHeight(vec2 at) {
     vec2 g = (at - uShape.xy) / uShape.zw;
     if (g.x < 0.0 || g.y < 0.0 || g.x > uSize.x - 1.0 || g.y > uSize.y - 1.0) return 0.0;
@@ -187,11 +189,14 @@ export const GROUND_GLSL = /* glsl */ `
     float north = mix(texelFetch(uHeights, c + ivec2(0, 1), 0).r, texelFetch(uHeights, c + ivec2(1, 1), 0).r, t.x);
     return mix(south, north, t.y) * uRelief;
   }
-  // bias pulls a line slightly towards the camera, so it is not lost in the ground it lies on.
+  // bias pulls a line towards the camera, so it is not lost in the ground it lies on. From afar it has to
+  // clear the roofs too. Up close a few metres are enough, and more would paint the streets over the houses.
   vec4 place(vec3 at, float bias) {
     vec4 clip = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
-    vHaze = smoothstep(1.15, 2.6, clip.w / uCentreW);
-    clip.z -= bias * clip.w;
+    vDistance = clip.w / uCentreW;
+    float pull = bias * 260.0 / uPixel;
+    float close = uDepth * pull / max(clip.w - pull, 1.0);
+    clip.z += mix(close, -bias * clip.w, smoothstep(1.2, 5.0, uPixel));
     return clip;
   }
 `
@@ -199,8 +204,9 @@ export const GROUND_GLSL = /* glsl */ `
 export const HAZE_GLSL = /* glsl */ `
   uniform vec3 uHaze;
   uniform float uFlash; // lightning
-  varying float vHaze;
-  vec3 hazed(vec3 colour) { return mix(colour * (1.0 + 1.3 * uFlash), uHaze * (1.0 + 2.0 * uFlash), vHaze * 0.85) + uFlash * vec3(0.05, 0.08, 0.11); }
+  varying float vDistance;
+  float haze() { return smoothstep(1.15, 2.6, vDistance); }
+  vec3 hazed(vec3 colour) { return mix(colour * (1.0 + 1.3 * uFlash), uHaze * (1.0 + 2.0 * uFlash), haze() * 0.85) + uFlash * vec3(0.05, 0.08, 0.11); }
 `
 
 export const reliefUniforms = (): Record<"uLow" | "uHigh" | "uMetresPerMinute", IUniform> => ({
@@ -256,8 +262,18 @@ const fragmentShader = /* glsl */ `
     float light = mix(1.0, moon, smoothstep(0.0, 0.5, vMinutes));
     vec3 here = land(vAt);
     float soft = max(uPixel, 6.0);
-    vec3 base = mix(uGround, uPark, smoothstep(-soft, soft, here.g));
-    vec3 colour = relief(base, vMinutes, light) + uLit * here.b * here.b * 0.07;
+    float grass = smoothstep(-soft, soft, here.g);
+    vec3 base = mix(uGround, uPark, grass);
+    float earth = 1.0;
+    if (uPixel < 5.0) {
+      // Up close bare ground has patches of earth and grass, or the houses would stand on a sheet of glass.
+      float patches = noise(vAt / 46.0) * 0.55 + noise(vAt / 11.0) * 0.3 + noise(vAt / 2.6) * 0.15;
+      float seen = (1.0 - smoothstep(2.0, 5.0, uPixel)) * (1.0 - smoothstep(0.9, 1.8, vDistance));
+      base *= 1.0 + seen * (patches - 0.42) * 0.6;
+      earth += seen * (patches - 0.42) * 0.5;
+      base = mix(base, uPark, seen * (1.0 - grass) * smoothstep(0.52, 0.75, patches) * 0.45);
+    }
+    vec3 colour = relief(base, vMinutes, light * earth) + uLit * here.b * here.b * 0.07;
     float wet = smoothstep(-soft, soft, here.r);
     if (wet > 0.0) colour = mix(colour, river(uRiver, vAt, here.r, uLit), wet);
     colour = flooded(colour, vAt);
@@ -269,14 +285,17 @@ const fragmentShader = /* glsl */ `
 const linesShader = /* glsl */ `
   ${HAZE_GLSL}
   uniform vec3 uContour;
+  uniform float uPixel;
   varying float vMinutes;
   float line(float value, float pixels) {
     float distance = abs(fract(value - 0.5) - 0.5) / max(fwidth(value), 1e-5);
     return 1.0 - smoothstep(pixels * 0.5, pixels * 0.5 + 1.0, distance);
   }
   void main() {
-    float contour = max(line(vMinutes, 0.5) * 0.34, line(vMinutes / 5.0, 1.8) * step(2.5, vMinutes) * 0.85);
-    float strength = contour * smoothstep(0.5, 0.9, vMinutes) * (1.0 - 0.8 * vHaze);
+    float contour = max(line(vMinutes, 0.5) * 0.4, line(vMinutes / 5.0, 1.1) * step(2.5, vMinutes) * 0.7);
+    // Between houses a line across the ground looks like a road.
+    float fromAfar = mix(0.3, 1.0, smoothstep(1.0, 4.0, uPixel));
+    float strength = contour * fromAfar * smoothstep(0.5, 0.9, vMinutes) * (1.0 - 0.8 * haze());
     if (strength < 0.01) discard;
     gl_FragColor = vec4(uContour, strength);
   }

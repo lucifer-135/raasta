@@ -2,8 +2,10 @@ import type { CustomLayerInterface, CustomRenderMethodInput, Map as MapLibreMap 
 import { Camera, Matrix4, Mesh, PlaneGeometry, Scene, ShaderMaterial, type Object3D, Vector3, Vector4, WebGLRenderer } from "three"
 import type { City, Report, RunData } from "../data/types"
 import { Blend } from "../story/blend"
-import { PLANNED_BRIDGE_SPOT, findDecks, liftAt, plannedDeck, type Deck } from "./bridges"
+import { Barriers } from "./barriers"
+import { PLANNED_BRIDGE_SPOT, findDecks, liftAt, pillarsOf, plannedDeck, raisedRail, type Deck } from "./bridges"
 import { Buildings } from "./buildings"
+import { Cars } from "./cars"
 import { drawnColour } from "./colour"
 import { MERCATOR_PER_METRE, ORIGIN, ORIGIN_MERCATOR, pathToScene, subdivide, toMetres, toScene } from "./geometry"
 import {
@@ -21,9 +23,10 @@ import { Land } from "./land"
 import { flashAt, HomeLights, Rain } from "./night"
 import { Pace } from "./pace"
 import { Ribbons } from "./ribbons"
-import { Beams, FloodCurtains, type Curtain } from "./solids"
+import { Beams, FloodCurtains, Pillars, type Curtain } from "./solids"
 import { PALETTE } from "./style"
 import { TrafficRibbons, tripsToScene } from "./traffic"
+import { Trees } from "./trees"
 import { Water } from "./water"
 
 const BLEND_MS = 1500
@@ -78,7 +81,10 @@ export class SceneLayer implements CustomLayerInterface {
   private readonly planned: Deck
   private readonly ground: DelayGround
   private readonly curtains: FloodCurtains
-  private readonly plannedMesh: Mesh
+  private readonly plannedMeshes: Mesh[]
+  private readonly barriers: Barriers
+  private readonly cars: Cars
+  private readonly trees: Trees
   private readonly closed: Ribbons
   private readonly slowed: Ribbons
   private readonly water: Water
@@ -128,40 +134,48 @@ export class SceneLayer implements CustomLayerInterface {
     this.buildings = new Buildings(buildings, shared, this.land)
     this.rain = new Rain(shared)
     const homes = new HomeLights(city.homes, shared)
-    const river = new Ribbons(city.river.map(onGround), shared, { colour: PALETTE.river, bias: 0.006, deck, flows: true }, 2)
+    const river = new Ribbons(
+      city.river.map(onGround),
+      shared,
+      { colour: PALETTE.river, bias: 0.006, deck, pattern: "river" },
+      2,
+    )
     const streets = new Ribbons(city.streets.map(onGround), shared, { colour: PALETTE.street, lamplit: this.land, bias: 0.008, deck }, 3)
     const roads = new Ribbons(
       city.roads.map((road) => ({ ...onGround(road.path), width: ROAD_WIDTH[road.cls] ?? 0.8 })),
       shared,
-      { colour: PALETTE.road, deck },
+      { colour: PALETTE.road, deck, pattern: "road" },
       4,
     )
-    this.slowed = new Ribbons([], shared, { colour: PALETTE.slowed, bias: 0.013, deck }, 5)
-    this.closed = new Ribbons([], shared, { colour: PALETTE.closed, bias: 0.014, deck }, 5)
-    const rail = new Beams(city.rail.map(onGround), shared, {
+    this.slowed = new Ribbons([], shared, { colour: PALETTE.slowed, bias: 0.013, deck, pattern: "slowed" }, 5)
+    this.closed = new Ribbons([], shared, { colour: PALETTE.closed, bias: 0.014, deck, pattern: "closed" }, 5)
+    const tracks = raisedRail(city.rail.map(pathToScene), pathToScene(juhi.lines[0]))
+    const rail = new Beams(tracks, shared, {
       colour: PALETTE.rail,
       topPx: RAIL_PX,
       bottomPx: 0,
       deck,
-      sleepers: true,
+      look: "rail",
     })
-    const bridges = new Beams(this.decks, shared, {
-      colour: PALETTE.deck,
-      topPx: 0,
-      bottomPx: -DECK_THICK_PX,
-      deck,
-    })
+    const concrete = { colour: PALETTE.deck, bottomPx: -DECK_THICK_PX, deck }
+    const bridges = new Beams(this.decks, shared, { ...concrete, topPx: 0, look: "deck" })
+    const railLines = tracks.map(({ points }) => points)
+    const pillars = new Pillars(this.decks.flatMap((bridge) => pillarsOf(bridge, railLines)), shared, concrete)
     // Without a shadow a raised deck looks like a line painted on the ground.
-    const shadows = new Ribbons(this.decks.map(({ points }) => ({ points })), shared, { colour: PALETTE.shadow, opacity: 0.6, bias: 0.009, deck }, 4)
-    const bridgeRoads = new Ribbons(this.decks, shared, { colour: PALETTE.road, bias: 0.012, deck }, 6)
-    const plannedBridge = new Beams([this.planned], shared, {
-      colour: PALETTE.planned,
-      topPx: 0,
-      bottomPx: -DECK_THICK_PX,
-      deck,
-      rise: planned,
-    })
+    const shadows = new Ribbons(
+      this.decks.map(({ points }) => ({ points })),
+      shared,
+      { colour: PALETTE.shadow, opacity: 0.6, bias: 0.009, deck },
+      4,
+    )
+    const bridgeRoads = new Ribbons(this.decks, shared, { colour: PALETTE.road, bias: 0.012, deck, pattern: "road" }, 6)
+    const green = { colour: PALETTE.planned, bottomPx: -DECK_THICK_PX, deck, rise: planned }
+    const plannedBridge = new Beams([this.planned], shared, { ...green, topPx: 0, look: "planned" })
+    const plannedPillars = new Pillars(pillarsOf(this.planned, railLines), shared, green)
     this.curtains = new FloodCurtains(shared, this.floodGrowth)
+    this.barriers = new Barriers(shared, this.floodGrowth)
+    this.cars = new Cars(shared, deck)
+    this.trees = new Trees(shared, this.land)
     this.streets = streets
     this.parts = [
       new FarGround(shared),
@@ -180,23 +194,31 @@ export class SceneLayer implements CustomLayerInterface {
       this.curtains,
       homes,
       this.rain,
+      pillars,
+      plannedPillars,
+      this.barriers,
+      this.cars,
+      this.trees,
     ]
     this.widths = [
       { part: river, far: 3, near: 60 },
       { part: homes, far: 1.1, near: 10 },
       { part: streets, far: 0.35, near: 5 },
-      { part: roads, far: 1, near: 9 },
-      { part: bridgeRoads, far: 1.6, near: 10 },
-      { part: this.slowed, far: 1.6, near: 11 },
+      { part: roads, far: 0.8, near: 13 },
+      { part: bridgeRoads, far: 1.6, near: 13 },
+      { part: this.slowed, far: 1.6, near: 13 },
       { part: this.closed, far: 6, near: 26 },
       { part: rail, far: 1.8, near: 7 },
       { part: bridges, far: 5, near: 20 },
+      { part: pillars, far: 5, near: 20 },
       { part: shadows, far: 4, near: 30 },
       { part: plannedBridge, far: 7, near: 24 },
+      { part: plannedPillars, far: 7, near: 24 },
+      { part: this.barriers, far: 7, near: 30 },
     ]
     for (const part of this.parts) this.scene.add(part.mesh)
     this.scene.add(this.ground.lines)
-    this.plannedMesh = plannedBridge.mesh
+    this.plannedMeshes = [plannedBridge.mesh, plannedPillars.mesh]
   }
 
   /** Stops the animation while a sheet covers the map. It would keep the graphics chip busy for nothing. */
@@ -246,6 +268,7 @@ export class SceneLayer implements CustomLayerInterface {
     // The old water stays where it was while it drains away.
     if (outlines.length > 0) this.water.setOutlines(outlines)
     this.closed.setLines(lines.closed)
+    if (outlines.length > 0) this.barriers.setLines(lines.closed.map(({ points }) => points))
     this.slowed.setLines(lines.slowed)
     this.move(this.growth, Float32Array.of(curtains.length > 0 ? 1 : 0), curtains.length === 0)
     this.repaint()
@@ -301,8 +324,9 @@ export class SceneLayer implements CustomLayerInterface {
     if (this.needsUpdate) {
       this.ground.setHeights(this.heights.at(now))
       this.shared.uPlanned.value = this.rise.at(now)[0]
-      this.plannedMesh.visible = this.shared.uPlanned.value > 0
+      for (const mesh of this.plannedMeshes) mesh.visible = this.shared.uPlanned.value > 0
       this.floodGrowth.value = this.growth.at(now)[0]
+      this.barriers.mesh.visible = this.floodGrowth.value > 0
       this.rain.setAmount(this.raining ? this.floodGrowth.value : 0)
       if (this.trips && this.traffic) this.traffic.setPoints(this.trips.at(now))
       // One more update after the blend ends, so the final values are drawn exactly.
@@ -325,8 +349,16 @@ export class SceneLayer implements CustomLayerInterface {
     const centre = this.map.getCenter()
     const [x, y] = toScene(...toMetres(centre.lng, centre.lat))
     this.shared.uCentreW.value = new Vector4(x, y, 0, 1).applyMatrix4(this.camera.projectionMatrix).w
+    const p = this.camera.projectionMatrix.elements
+    this.shared.uDepth.value = p[14] - (p[10] / p[11]) * p[15]
     this.streets.mesh.visible = zoom > STREETS_FROM_ZOOM
     for (const { part, far, near } of this.widths) part.setWidth(widthAt(zoom, far, near))
+    this.trees.update(x, y, pixel)
+    if (this.traffic) {
+      // A tilted map shows about this much ground around its middle before the haze closes in.
+      const view = { x, y, reach: Math.hypot(clientWidth, clientHeight) * pixel }
+      this.cars.update(this.traffic.trips, this.traffic.lights(pixel), view, this.shared.uPlanned.value, pixel)
+    }
 
     this.renderer.resetState()
     this.renderer.clearDepth()

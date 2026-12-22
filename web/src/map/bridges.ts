@@ -1,5 +1,5 @@
 import type { City, Spot } from "../data/types"
-import { pathToScene, toScene } from "./geometry"
+import { pathToScene, subdivide, toScene } from "./geometry"
 
 /** The flooded place where a road bridge is planned. */
 export const PLANNED_BRIDGE_SPOT = "juhi-khalwa"
@@ -11,6 +11,18 @@ const DECK_STEP_M = 20
 const MAX_FROM_LISTED_M = 400
 // A drawn trip follows its road to within a few tens of metres, not exactly.
 const TRIP_REACH_M = 45
+
+/** How high the railway stands where a road passes under it, as a share of the height of a flyover. */
+export const RAIL_LIFT = 0.42
+const LEVEL_M = 90 // the railway keeps this height so far to both sides of the road, then slopes down
+const BANK_ENDS_M = 330
+const HALF_OPENING_M = 13
+const BANK_STEP_M = 6
+const TRACK_STEP_M = 80 // often enough to follow the ground
+/** The solid ramps of a flyover end at this height, and the rest of it stands clear of the ground. */
+export const RAMP_LIFT = 0.6
+const PILLAR_GAP_M = 38
+const TRACK_ROOM_M = 9
 
 /** A road's raised stretch over the railway: scene metres, and how far up each point is, 0 to 1. */
 export type Deck = { bridgeId: string; points: number[]; lift: number[] }
@@ -112,4 +124,65 @@ export function liftAt(decks: Deck[], x: number, y: number): number {
     }
   }
   return lift
+}
+
+/** A railway line with its height, and the points where the bank under it is open. */
+export type RaisedLine = { points: number[]; lift: number[]; clear: boolean[] }
+
+/**
+ * The railway on a bank around the flooded underpass, with an opening for the road, all in scene metres.
+ * Without it the road would seem to cross the tracks on the level, and nobody would see why it floods.
+ */
+export function raisedRail(rail: number[][], road: number[]): RaisedLine[] {
+  const [x0, y0, x1, y1] = [...road.slice(0, 2), ...road.slice(-2)]
+  const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2]
+  const length = Math.hypot(x1 - x0, y1 - y0)
+  const fromMiddle = (px: number, py: number) => Math.hypot(px - x, py - y)
+  const fromRoad = (px: number, py: number) => Math.abs((px - x0) * (y1 - y0) - (py - y0) * (x1 - x0)) / length
+  return rail.map((line) => {
+    const path = subdivide(line, TRACK_STEP_M)
+    const points = path.slice(0, 2)
+    for (let i = 2; i < path.length; i += 2) {
+      const piece = path.slice(i - 2, i + 2)
+      const near = fromMiddle(piece[0], piece[1]) < BANK_ENDS_M + TRACK_STEP_M
+      points.push(...subdivide(piece, near ? BANK_STEP_M : Infinity).slice(2))
+    }
+    const each = <T>(of: (px: number, py: number) => T) =>
+      Array.from({ length: points.length / 2 }, (_, i) => of(points[2 * i], points[2 * i + 1]))
+    return {
+      points,
+      lift: each((px, py) => RAIL_LIFT * (1 - smoothstep(LEVEL_M, BANK_ENDS_M, fromMiddle(px, py)))),
+      clear: each((px, py) => fromRoad(px, py) < HALF_OPENING_M && fromMiddle(px, py) < BANK_ENDS_M),
+    }
+  })
+}
+
+const distanceToLine = (line: number[], x: number, y: number) => {
+  let nearest = Infinity
+  for (let i = 2; i < line.length; i += 2) {
+    const [ax, ay, bx, by] = line.slice(i - 2, i + 2)
+    const [dx, dy] = [bx - ax, by - ay]
+    const share = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+    nearest = Math.min(nearest, Math.hypot(x - ax - dx * share, y - ay - dy * share))
+  }
+  return nearest
+}
+
+/** A pillar under a deck: its place, the direction of the road over it, and the height of the deck there. */
+export type Pillar = { x: number; y: number; dx: number; dy: number; lift: number }
+
+/** Pillars where a deck stands clear of the ground, but not on the tracks. `rail` is in scene metres. */
+export function pillarsOf({ points, lift }: Deck, rail: number[][]): Pillar[] {
+  const pillars: Pillar[] = []
+  let since = PILLAR_GAP_M
+  for (let i = 1; i < lift.length; i++) {
+    const [px, py, x, y] = points.slice(2 * i - 2, 2 * i + 2)
+    const step = Math.hypot(x - px, y - py)
+    since += step
+    if (lift[i] <= RAMP_LIFT || since < PILLAR_GAP_M) continue
+    if (rail.some((line) => distanceToLine(line, x, y) < TRACK_ROOM_M)) continue
+    pillars.push({ x, y, dx: (x - px) / step, dy: (y - py) / step, lift: lift[i] })
+    since = 0
+  }
+  return pillars
 }

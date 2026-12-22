@@ -111,13 +111,14 @@ export const WATER_GLSL = /* glsl */ `
   uniform float uTime;
   uniform float uPixel;
   ${NOISE_GLSL}
-  // The river lies dark under the clouds, with slow bands of moonlight and brighter shallows.
+  // The river lies dark under the clouds, with slow bands of moonlight and a pale line along the bank.
   vec3 river(vec3 colour, vec2 at, float shore, vec3 lamps) {
     vec2 p = at / max(uPixel, 1.5);
     float slow = noise(p * vec2(0.012, 0.03) + uTime * vec2(0.05, 0.03));
     float ripple = noise(p * vec2(0.16, 0.55) + uTime * vec2(0.25, 0.5)) * noise(p * vec2(0.23, 0.4) - uTime * vec2(0.3, 0.2));
-    vec3 deep = colour * mix(0.46, 0.27, smoothstep(0.0, 160.0, shore)) * (0.8 + 0.5 * slow);
-    deep = mix(deep, uGlint, smoothstep(0.34, 0.8, ripple * (0.6 + 0.6 * slow)) * 0.3);
+    vec3 deep = colour * vec3(0.7, 0.95, 1.12) * mix(0.42, 0.27, smoothstep(0.0, 90.0, shore)) * (0.75 + 0.55 * slow);
+    deep = mix(deep, uGlint, smoothstep(0.3, 0.8, ripple * (0.55 + 0.75 * slow)) * 0.34);
+    deep = mix(deep, uGlint, (1.0 - smoothstep(0.6, 2.2, shore / uPixel)) * 0.28);
     // The lamps of the bank stretch towards the middle of the river.
     float streak = noise(vec2(at.x * 0.03 + at.y * 0.012, uTime * 0.6));
     return deep + lamps * 0.32 * exp(-max(shore, 0.0) / 28.0) * streak;
@@ -142,7 +143,7 @@ export const WATER_GLSL = /* glsl */ `
     float ripple = noise(p * vec2(0.09, 0.32) + uTime * vec2(0.5, 1.1)) * noise(p * vec2(0.13, 0.24) - uTime * vec2(0.7, 0.4));
     vec3 colour = uDeep * (0.62 + 0.42 * swell);
     colour = mix(colour, uGlint, smoothstep(0.42, 0.72, ripple) * 0.75);
-    colour = mix(colour, uGlint, rings(p / 24.0) * 0.55);
+    colour = mix(colour, uGlint, max(rings(p / 19.0) * 0.5, rings(p / 12.0 + 5.3) * 0.32));
     float edge = 1.0 - smoothstep(0.0, 2.4, shore / uPixel);
     colour = mix(colour, uGlint, edge * 0.8);
     return mix(ground, colour, wet * (0.72 + 0.28 * edge));

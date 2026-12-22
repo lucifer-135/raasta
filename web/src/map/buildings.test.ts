@@ -44,7 +44,8 @@ test("the biggest buildings come first, so the small ones can be left out from a
 })
 
 test("a tile far away draws fewer blocks and never none", () => {
-  expect(detailAt(1)).toBe(1)
+  // Past 1 by enough for the smallest block, which is still growing at 1, to stand at its full height.
+  expect(detailAt(1)).toBeCloseTo(1.125)
   expect(detailAt(60)).toBeLessThan(detailAt(12))
   expect(detailAt(1000)).toBeGreaterThan(0)
 })

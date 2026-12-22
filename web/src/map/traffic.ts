@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, ShaderMaterial, type IUniform } from "three"
 import { liftAt, type Deck } from "./bridges"
+import { HEAD, type Trips } from "./cars"
 import { drawnColour } from "./colour"
 import { pathToScene } from "./geometry"
 import { GROUND_GLSL, HAZE_GLSL, type SharedUniforms } from "./hills"
@@ -74,14 +75,14 @@ const fragmentShader = /* glsl */ `
   varying float vAlong;
   void main() {
     float behind = fract(vAlong - uTravelled);
-    float light = behind < 0.62 ? pow(behind / 0.62, 1.8) : 0.0;
+    float light = behind < ${HEAD} ? pow(behind / ${HEAD}, 1.8) : 0.0;
     float from = abs(vSide);
     float core = 1.0 - smoothstep(${(HALF_WIDTH_PX - 0.6).toFixed(1)}, ${(HALF_WIDTH_PX + 0.7).toFixed(1)}, from);
     float halo = exp(-from * from / 5.0) * (1.0 - smoothstep(2.5, ${GLOW_PX.toFixed(1)}, from));
     // The glow is a deeper yellow than the light, so many streams on one road never wash out to white.
     vec3 colour = mix(uGlow, mix(uColour, vec3(1.0), smoothstep(0.7, 1.0, light) * 0.6), core);
     float strength = max(core * (0.14 + 0.86 * light), halo * light * 0.34);
-    gl_FragColor = vec4(colour, strength * (1.0 - 0.6 * vHaze));
+    gl_FragColor = vec4(colour, strength * (1.0 - 0.6 * haze()));
   }
 `
 
@@ -90,6 +91,9 @@ export class TrafficRibbons {
   readonly mesh: Mesh
   private readonly geometry = new BufferGeometry()
   private readonly material: ShaderMaterial
+  /** The same trips point by point, for the cars that drive on them. */
+  readonly trips: Trips
+  private travelled = 0
   private readonly position: BufferAttribute
   private readonly normal: BufferAttribute
   private readonly trip: BufferAttribute
@@ -105,14 +109,24 @@ export class TrafficRibbons {
     this.position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage)
     this.normal = new BufferAttribute(new Float32Array(vertices * 2), 2).setUsage(DynamicDrawUsage)
     this.trip = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage)
+    // Spread the starting points, or the lights of all trips on one road would blink together.
+    const start = (t: number) => (t * 0.618034) % 1
+    const values = () => new Float32Array(tripCount * DRAWN_POINTS)
+    this.trips = {
+      count: tripCount,
+      points: DRAWN_POINTS,
+      at: new Float32Array(tripCount * DRAWN_POINTS * 2),
+      along: values(),
+      lift: values(),
+      planned: values(),
+      start,
+    }
     const side = new Float32Array(vertices * 2)
     const index: number[] = []
     for (let t = 0; t < tripCount; t++) {
-      // Spread the starting points, or the lights of all trips on one road would blink together.
-      const start = (t * 0.618034) % 1
       for (let p = 0; p < DRAWN_POINTS; p++) {
         const v = (t * DRAWN_POINTS + p) * 2
-        side.set([-1, start, 1, start], 2 * v)
+        side.set([-1, start(t), 1, start(t)], 2 * v)
         if (p < DRAWN_POINTS - 1) index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2)
       }
     }
@@ -158,7 +172,12 @@ export class TrafficRibbons {
         const length = Math.hypot(dx, dy) || 1 // a cut-off home has a trip of length 0
         const lift = liftAt(this.decks, x, y)
         const planned = liftAt([this.planned], x, y)
-        for (let v = (t * DRAWN_POINTS + p) * 2, end = v + 2; v < end; v++) {
+        const i = t * DRAWN_POINTS + p
+        this.trips.at.set([x, y], 2 * i)
+        this.trips.along[i] = distance
+        this.trips.lift[i] = lift
+        this.trips.planned[i] = planned
+        for (let v = 2 * i, end = v + 2; v < end; v++) {
           position[3 * v] = x
           position[3 * v + 1] = y
           normal[2 * v] = -dy / length
@@ -176,7 +195,13 @@ export class TrafficRibbons {
 
   /** Moves the lights at a fixed speed on screen. */
   setTime(seconds: number): void {
-    this.material.uniforms.uTravelled.value = (seconds * SPEED_PX_PER_S) / GAP_PX
+    this.travelled = (seconds * SPEED_PX_PER_S) / GAP_PX
+    this.material.uniforms.uTravelled.value = this.travelled
+  }
+
+  /** The gap between two lights in metres, and how many gaps they have moved. */
+  lights(metresPerPixel: number): { gap: number; travelled: number } {
+    return { gap: GAP_PX * metresPerPixel, travelled: this.travelled }
   }
 
   dispose(): void {

@@ -17,22 +17,26 @@ export const PALETTE = {
   wall: "#0b2f3d", // buildings, before their lamps
   roof: "#1a4a5a",
   park: "#0c4434",
+  leaf: "#1f7a4c",
   lamplit: "#8a5a2c", // small streets where many people live
   shadow: "#020f15",
   street: "#164a56",
   road: "#4f8f99",
+  asphalt: "#1b333c", // main roads up close
   home: "#ffb35c", // lamps where people live
   water: "#1f8fb5", // the flood
   glint: "#d3f5ff", // sky on water, and rain
   river: "#2a9fc0",
   railBed: "#223f49",
+  bank: "#4a4038", // the brick bank under a raised railway
   rail: "#a8bfc2",
   deck: "#f1f5f3",
   delayLow: "#175272", // ground that the flood slows a little
   delayHigh: "#a94fe0", // ground that it slows a lot
-  contour: "#cdf7ee",
+  contour: "#d9c6ff", // lines of equal delay, in the violet of the hills so that nobody takes them for roads
   traffic: "#ffd84a", // headlights
   trafficGlow: "#e8b400",
+  headlight: "#fff0b8",
   closed: "#ff4a4a",
   slowed: "#ff9a3d",
   planned: "#5fe39a",

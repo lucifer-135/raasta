@@ -20,26 +20,38 @@ const homeVertex = /* glsl */ `
   uniform vec2 uView;
   attribute vec3 aStyle; // corner of the light, brightness
   varying float vBright;
+  varying float vPole; // from the lamp down to the ground, as a share of the size of the light
   varying vec2 vCorner;
   void main() {
     vBright = aStyle.z;
     vCorner = aStyle.xy;
-    gl_Position = place(vec3(position.xy, groundHeight(position.xy) + uPixel), 0.009);
+    float ground = groundHeight(position.xy);
+    float size = uLightPx * (0.7 + 0.6 * vBright);
+    vec4 foot = projectionMatrix * modelViewMatrix * vec4(position.xy, ground, 1.0);
+    gl_Position = place(vec3(position.xy, ground + max(uPixel, 5.5)), 0.03);
+    vPole = (gl_Position.y / gl_Position.w - foot.y / foot.w) * uView.y / size;
     // Round on screen whatever the tilt of the map, like a lamp and unlike paint on the ground.
-    gl_Position.xy += vCorner * uLightPx * (0.7 + 0.6 * vBright) / uView * gl_Position.w;
+    gl_Position.xy += vCorner * size / uView * gl_Position.w;
   }
 `
 
 const homeFragment = /* glsl */ `
   ${HAZE_GLSL}
   uniform vec3 uColour;
+  uniform float uLightPx;
   varying float vBright;
+  varying float vPole;
   varying vec2 vCorner;
   void main() {
     float from = length(vCorner);
     // A small lamp in a wide faint glow, so that lamps close together light up the whole quarter.
     float light = exp(-from * from * 9.0) + 0.2 * exp(-from * from * 3.0) * (1.0 - smoothstep(0.6, 1.0, from));
-    gl_FragColor = vec4(uColour * light * (0.3 + 0.5 * vBright) * (1.0 - vHaze), 1.0);
+    // Up close it is a lamp on a post beside the street.
+    if (uLightPx > 5.0 && vCorner.y < 0.0 && vCorner.y > -vPole) {
+      float post = 1.0 - smoothstep(0.4, 1.2, abs(vCorner.x) * uLightPx);
+      light = max(light, post * 0.4 * smoothstep(5.0, 8.0, uLightPx));
+    }
+    gl_FragColor = vec4(uColour * light * (0.3 + 0.5 * vBright) * (1.0 - haze()), 1.0);
   }
 `
 

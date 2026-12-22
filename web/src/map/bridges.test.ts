@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import type { City } from "../data/types"
-import { HALF_LENGTH_M, findDecks, liftAt } from "./bridges"
+import { HALF_LENGTH_M, RAIL_LIFT, findDecks, liftAt, pillarsOf, raisedRail } from "./bridges"
 import { toScene } from "./geometry"
 
 // A railway along the east-west axis. One road crosses it at a listed bridge, another far from any.
@@ -31,4 +31,33 @@ test("traffic on a deck rises with it and traffic beside it stays on the ground"
   expect(liftAt(decks, ...toScene(0, 0))).toBeCloseTo(1)
   expect(liftAt(decks, ...toScene(0, 2 * HALF_LENGTH_M))).toBe(0)
   expect(liftAt(decks, ...toScene(400, 0))).toBe(0)
+})
+
+test("the railway stands on a bank that opens where the flooded road passes under it", () => {
+  const road = toScene(0, -100)
+  const [near, far] = raisedRail([[-5000, 0, 5000, 0], [2000, -900, 2000, 900]], [...road, ...toScene(0, 100)])
+  const at = (metres: number) => {
+    const x = toScene(metres, 0)[0]
+    const away = near.lift!.map((_, i) => Math.abs(near.points[2 * i] - x))
+    return away.indexOf(Math.min(...away))
+  }
+  expect(near.lift![at(0)]).toBeCloseTo(RAIL_LIFT, 2)
+  expect(near.clear![at(0)]).toBe(true)
+  expect(near.clear![at(40)]).toBe(false)
+  expect(near.lift![at(40)]).toBeGreaterThan(RAIL_LIFT * 0.9)
+  expect(near.lift![at(1000)]).toBe(0)
+  // The planned bridge crosses the same place and has to clear the trains.
+  expect(RAIL_LIFT).toBeLessThan(0.6)
+  expect(Math.max(...far.lift!)).toBe(0)
+})
+
+test("pillars stand under the part of a deck that is clear of the ground, and not on the tracks", () => {
+  const [deck] = findDecks(city)
+  const pillars = pillarsOf(deck, city.rail.map((line) => [...toScene(line[0], line[1]), ...toScene(line[2], line[3])]))
+  expect(pillars.length).toBeGreaterThan(3)
+  for (const { x, y, lift } of pillars) {
+    expect(lift).toBeGreaterThan(0.6)
+    expect(Math.abs(y - toScene(0, 0)[1])).toBeGreaterThan(8)
+    expect(Math.abs(x - toScene(0, 0)[0])).toBeLessThan(1)
+  }
 })
