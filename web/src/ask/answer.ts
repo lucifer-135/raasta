@@ -33,7 +33,9 @@ export async function answerTo(
   data: Data = { runs: loadRuns, checks: loadChecks },
 ): Promise<Answer> {
   const { language, topic, spotId, bridgeId } = question
-  const stormId = question.stormId ?? shownStormId
+  // "Where does Juhi Khalwa's traffic go?" is about that closure, whichever storm is on screen.
+  const aboutUnderpass = spotId === PLANNED_BRIDGE_SPOT && (topic === "traffic" || topic === "bridge" || topic === "trip")
+  const stormId = question.stormId ?? (aboutUnderpass ? JUHI_ONLY : shownStormId)
   const answer = (text: Pair, rest: Partial<Answer> = {}): Answer => ({
     language,
     text: text[language],
@@ -62,7 +64,9 @@ export async function answerTo(
     case "place": {
       if (!spot) return answer(unknownPlace(city))
       const storm = stormWith(city, spot, stormId)
-      return answer(placeText(city, spot, storm), { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
+      const text = placeText(city, spot, storm)
+      const asked = question.stormId && question.stormId !== storm.id ? notNamed(spot, question.stormId) : { en: "", hi: "" }
+      return answer({ en: asked.en + text.en, hi: asked.hi + text.hi }, { stormId: storm.id, view: "map", at: middlePoint(spot.lines) })
     }
     case "tests": {
       const results = testResults(...(await data.checks()))
@@ -221,6 +225,15 @@ function stormWith(city: City, spot: Spot, stormId: string): Storm {
   const latest = [...city.storms].reverse().find((storm) => reportIn(storm, spot))
   if (!latest) throw new Error(`No storm in city.json flooded ${spot.id}.`)
   return latest
+}
+
+/** Said first when the storm asked about did not flood the place, before the storm that did. */
+function notNamed(spot: Spot, stormId: string): Pair {
+  const { en, hi } = stormName(stormId)
+  return {
+    en: `The news reports of ${en} do not name ${spot.nameEn}. `,
+    hi: `${hi} की खबरों में ${spot.nameHi} का नाम नहीं है। `,
+  }
 }
 
 function placeText(city: City, spot: Spot, storm: Storm): Pair {
