@@ -15,6 +15,7 @@ import { locationPoint, type AddedReport, type ReportLocation } from "./report/l
 import { JUHI_ONLY, scenarios } from "./story/scenarios"
 import { currentRun, initialStory, movedOn, storyReducer, type Story } from "./story/story"
 import { useBackButton } from "./story/useBackButton"
+import { Wordmark } from "./Wordmark"
 
 const hasWebGL2 = () => document.createElement("canvas").getContext("webgl2") !== null
 const MAP_RETRY_MS = 2000
@@ -164,11 +165,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="bar">
-        <p className="mark">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />
-          <span>Raasta</span>
-          <span lang="hi">रास्ता</span>
-        </p>
+        <Wordmark />
         <div className="controls">
           <label className="picker">
             <span className="word">Storm</span>

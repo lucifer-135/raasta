@@ -135,26 +135,41 @@ button:disabled {
 
 .mark {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  align-items: baseline;
+  gap: 0.7rem;
   margin: 0;
-  font-size: 1.75rem;
+  /* Anek keeps more room below its letters than above them. */
+  translate: 0 0.12em;
+  font-size: 2.1rem;
   font-weight: 750;
   line-height: 1;
 }
 
-.mark img {
-  width: 1.7rem;
-  height: 2.1rem;
+.wordmark {
+  white-space: nowrap;
 }
 
-.mark span {
-  padding-top: 0.2em;
+/* The drawing stands on the line of the letters after it, and is a little taller than a plain capital. */
+.wordmark svg {
+  height: 0.81em;
+  margin-right: 0.04em;
+}
+
+.wordmark .road {
+  fill: var(--paper);
+}
+
+.wordmark .flood {
+  fill: var(--water);
+}
+
+.wordmark .route {
+  fill: var(--traffic);
 }
 
 .mark [lang="hi"] {
   color: var(--muted);
-  font-size: 1.45rem;
+  font-size: 1.5rem;
   font-weight: 500;
 }
 
@@ -1100,9 +1115,10 @@ button:disabled {
   }
 }
 
-/* A small tablet, or a phone held sideways. */
+/* A small tablet, or a phone held sideways. Only the R stays. */
 @media screen and (min-width: 761px) and (max-width: 940px) {
-  .mark span {
+  .wordmark span,
+  .mark [lang="hi"] {
     display: none;
   }
 }
@@ -1144,11 +1160,11 @@ button:disabled {
   }
 
   .mark {
-    font-size: 1.45rem;
+    font-size: 1.75rem;
   }
 
   .mark [lang="hi"] {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
   }
 
   .controls,

@@ -8,6 +8,21 @@ const open = async (page: Page) => {
   await page.locator(".map[data-run]").waitFor()
 }
 
+test("the header names the app, and the browser tab and phones get its icon", async ({ page, request }) => {
+  await open(page)
+  const header = page.getByRole("banner")
+  await expect(header.getByRole("img", { name: "Raasta", exact: true })).toBeVisible()
+  await expect(header.getByText("रास्ता")).toBeVisible()
+
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href")
+  const drawing = await (await request.get(icon!)).text()
+  expect(drawing, "a tab icon needs a square field to use its few pixels").toContain('viewBox="0 0 64 64"')
+
+  const phoneIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href", { timeout: 2000 })
+  const picture = await request.get(phoneIcon!)
+  expect(picture.headers()["content-type"]).toBe("image/png")
+})
+
 test("Escape and the browser's Back button close a page instead of leaving the site", async ({ page }) => {
   await open(page)
   const opener = page.getByRole("button", { name: "Duty sheet" })
